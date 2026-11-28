@@ -140,3 +140,55 @@ test('the calendar shows which day stars were taken out', async () => {
   assert.deepEqual(j.days.at(-1), { day: '2026-12-05', got: 'pending', removed: 2 });
   assert.equal(j.days.length, 4);
 });
+
+test('edit sets the count, kept as the difference on that day', async () => {
+  await jar('tempi');
+  later(2); // 2 earned
+  const r = await call('POST', '/jars/tempi', { action: 'edit', count: 10, rev: (await jar('tempi')).rev });
+  assert.equal(r.body.count, 10);
+  assert.equal(r.body.days.at(-1).adjusted, 8);
+  later(3); // one more day's star lands on top of the edit
+  assert.equal((await jar('tempi')).count, 11);
+  assert.equal((await call('POST', '/jars/tempi', { action: 'edit', count: 0, rev: (await jar('tempi')).rev })).body.count, 0);
+  later(4);
+  assert.equal((await jar('tempi')).count, 1);
+});
+
+test('edit lands exactly even when the jar was floored at zero', async () => {
+  await act('bastion', 'star');
+  await act('bastion', 'remove');
+  await act('bastion', 'none'); // earned 0, removed 1: shown as 0
+  assert.equal((await jar('bastion')).count, 0);
+  assert.equal((await call('POST', '/jars/bastion', { action: 'edit', count: 3, rev: (await jar('bastion')).rev })).body.count, 3);
+});
+
+test('edit validates the count', async () => {
+  const { rev } = await jar('tempi');
+  for (const count of [undefined, -1, 2.5, '4', 10000]) {
+    assert.equal((await call('POST', '/jars/tempi', { action: 'edit', count, rev })).status, 400, String(count));
+  }
+});
+
+test('spend takes stars out with what they were spent on', async () => {
+  await jar('tempi');
+  later(5);
+  const { rev } = await jar('tempi');
+  const r = await call('POST', '/jars/tempi', { action: 'spend', count: 3, note: ' Ice cream ', rev });
+  assert.equal(r.body.count, 2);
+  await call('POST', '/jars/tempi', { action: 'spend', count: 1, note: '$1', rev: r.body.rev });
+  const j = await jar('tempi');
+  assert.equal(j.count, 1);
+  assert.deepEqual(j.days.at(-1).spent, [{ count: 3, note: 'Ice cream' }, { count: 1, note: '$1' }]);
+  later(6);
+  assert.equal((await jar('tempi')).count, 2); // spends stay spent as new stars come in
+});
+
+test('spend needs a note and enough stars', async () => {
+  await jar('bastion');
+  later(2);
+  const { rev } = await jar('bastion');
+  assert.equal((await call('POST', '/jars/bastion', { action: 'spend', count: 3, note: 'Movie pick', rev })).status, 400);
+  assert.equal((await call('POST', '/jars/bastion', { action: 'spend', count: 1, note: '  ', rev })).status, 400);
+  assert.equal((await call('POST', '/jars/bastion', { action: 'spend', count: 0, note: 'x', rev })).status, 400);
+  assert.equal((await call('POST', '/jars/bastion', { action: 'spend', count: 2, note: 'Movie pick', rev })).body.count, 0);
+});

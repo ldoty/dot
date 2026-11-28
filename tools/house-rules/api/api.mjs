@@ -1,10 +1,13 @@
 // House rules API: a star jar per kid. Routes (all require a family_house_rules access token):
 //   GET  /jars              -> { today, jars: [{ kid, name, count, today, note, days, rev }] }
-//   POST /jars/{kid}        { action, note?, rev } -> the jar (409 with the current jar if rev is stale)
+//   POST /jars/{kid}        { action, note?, count?, rev } -> the jar (409 with the current jar if rev is stale)
 // Actions: "star" (give today's star now), "none" (no star today: blocks the auto star; `note` says
 // why, for the calendar), "auto" (clear today's mark: the star comes on its own when the day ends),
-// "remove" (take one out, e.g. spent at the Star Shop; counted on the day it happened).
-// `days` is every day since the jar started, oldest first: { day, got, note?, removed? }, where got
+// "remove" (take one out, e.g. spent at the Star Shop; counted on the day it happened),
+// "edit" (set the jar to `count`: a correction, kept as the difference on the day it was made),
+// "spend" (take `count` out for what `note` says, e.g. at the Star Shop; the note is required).
+// `days` is every day since the jar started, oldest first: { day, got, note?, removed?, adjusted?, spent? },
+// spent being [{ count, note }] for that day; where got
 // is "star", "none" or (today, unmarked) "pending". It's what the calendar shows.
 // Every member is an admin; there is no view-only access yet.
 //
@@ -20,7 +23,8 @@ import { verifyAccessToken } from './verify-token.mjs';
 const { TABLE, GROUP, ISSUER, CLIENT_ID, TZ_HOME = 'America/New_York' } = process.env;
 const PK = 'TOOL';
 export const KIDS = [{ kid: 'bastion', name: 'Bastion' }, { kid: 'tempi', name: 'Tempi' }];
-const ACTIONS = ['star', 'none', 'auto', 'remove'];
+const ACTIONS = ['star', 'none', 'auto', 'remove', 'edit', 'spend'];
+const COUNT_MAX = 9999;
 const NOTE_MAX = 300;
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -44,9 +48,12 @@ export function earned(jar, today) {
   for (let d = jar.start; d < today; d = addDays(d, 1)) if (jar.days[d] !== 'none') n++;
   return n;
 }
-const removed = (jar) => Object.values(jar.removedOn).reduce((a, b) => a + b, 0);
+const sum = (o = {}) => Object.values(o).reduce((a, b) => a + b, 0);
+// Before the floor at zero: earned, less removed, plus edits (adjustOn is missing on early rows).
+const spent = (jar) => Object.values(jar.spentOn || {}).reduce((a, list) => a + list.reduce((b, x) => b + x.count, 0), 0);
+const raw = (jar, today) => earned(jar, today) - sum(jar.removedOn) + sum(jar.adjustOn) - spent(jar);
 // In the jar now; never below zero (taking back today's star after one was removed can't go negative).
-const inJar = (jar, today) => Math.max(0, earned(jar, today) - removed(jar));
+const inJar = (jar, today) => Math.max(0, raw(jar, today));
 
 function view(jar, today) {
   const days = [];
@@ -55,6 +62,8 @@ function view(jar, today) {
     const d = { day, got };
     if (got === 'none' && jar.notes[day]) d.note = jar.notes[day];
     if (jar.removedOn[day]) d.removed = jar.removedOn[day];
+    if (jar.adjustOn?.[day]) d.adjusted = jar.adjustOn[day];
+    if (jar.spentOn?.[day]) d.spent = jar.spentOn[day];
     days.push(d);
   }
   return {
@@ -70,7 +79,7 @@ async function load(kid, today) {
   const r = await db.send(new GetCommand({ TableName: TABLE, Key: key(kid) }));
   if (r.Item) return r.Item;
   const { name } = KIDS.find((k) => k.kid === kid);
-  const jar = { ...key(kid), kid, name, start: today, days: {}, notes: {}, removedOn: {}, rev: 1, createdAt: new Date().toISOString() };
+  const jar = { ...key(kid), kid, name, start: today, days: {}, notes: {}, removedOn: {}, adjustOn: {}, spentOn: {}, rev: 1, createdAt: new Date().toISOString() };
   try {
     await db.send(new PutCommand({ TableName: TABLE, Item: jar, ConditionExpression: 'attribute_not_exists(pk)' }));
     return jar;
@@ -116,10 +125,23 @@ export const handler = async (event) => {
 
       if (body.note !== undefined && typeof body.note !== 'string') return json(400, { error: 'note must be text' });
       const next = {
-        ...jar, days: { ...jar.days }, notes: { ...jar.notes }, removedOn: { ...jar.removedOn },
+        ...jar, days: { ...jar.days }, notes: { ...jar.notes }, removedOn: { ...jar.removedOn }, adjustOn: { ...jar.adjustOn }, spentOn: { ...jar.spentOn },
         rev: jar.rev + 1, updatedAt: new Date().toISOString(), updatedBy: claims.username,
       };
-      if (body.action === 'remove') {
+      if (body.action === 'spend') {
+        const have = inJar(jar, today), note = typeof body.note === 'string' ? body.note.trim().slice(0, NOTE_MAX) : '';
+        if (!Number.isInteger(body.count) || body.count < 1) return json(400, { error: 'count must be a whole number, at least 1' });
+        if (body.count > have) return json(400, { error: `only ${have} in the jar` });
+        if (!note) return json(400, { error: 'say what the stars were spent on' });
+        next.spentOn[today] = [...(jar.spentOn?.[today] || []), { count: body.count, note }];
+      } else if (body.action === 'edit') {
+        if (!Number.isInteger(body.count) || body.count < 0 || body.count > COUNT_MAX) return json(400, { error: `count must be a whole number from 0 to ${COUNT_MAX}` });
+        // Relative to the unfloored total, so the jar lands exactly on the count asked for.
+        const delta = body.count - raw(jar, today);
+        if (!delta) return json(200, view(jar, today));
+        const kept = (jar.adjustOn?.[today] || 0) + delta;
+        if (kept) next.adjustOn[today] = kept; else delete next.adjustOn[today];
+      } else if (body.action === 'remove') {
         if (inJar(jar, today) <= 0) return json(400, { error: 'the jar is empty' });
         next.removedOn[today] = (jar.removedOn[today] || 0) + 1;
       } else {

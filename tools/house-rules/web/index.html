@@ -35,9 +35,39 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
 .hold textarea { background: var(--raised); border: 1.5px solid transparent; border-radius: var(--r-sm); padding: 9px 12px; color: var(--ink); font: inherit; min-height: 70px; resize: vertical }
 .hold textarea:focus { border-color: var(--pool); outline: none }
 .hold .acts { justify-content: flex-start }
-@keyframes drop { from { transform: translateY(-140px); opacity: 0 } 60% { opacity: 1 } to { transform: none } }
-.new-star { animation: drop .7s cubic-bezier(.3, 1.4, .6, 1) both }
-@media (prefers-reduced-motion: reduce) { .new-star { animation: none } }
+.edit { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center }
+.edit label { font-weight: 600; font-size: 14px; width: 100% }
+.edit input { width: 6em; background: var(--raised); border: 1.5px solid transparent; border-radius: var(--r-sm); padding: 8px 10px; color: var(--ink); font: inherit; font-size: 20px; text-align: center }
+.edit input:focus { border-color: var(--pool); outline: none }
+.spend { display: grid; gap: 8px; width: 100%; text-align: left }
+.spend .row { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px }
+.spend label { font-weight: 600; font-size: 14px; display: grid; gap: 4px }
+.spend input { min-width: 0; background: var(--raised); border: 1.5px solid transparent; border-radius: var(--r-sm); padding: 9px 12px; color: var(--ink); font: inherit }
+.spend input:focus { border-color: var(--pool); outline: none }
+.spend .acts { justify-content: flex-start }
+
+/* The star's descent: a full-screen layer above everything, never in the way of a tap. The star in
+   the jar waits hidden (.landing) until the falling one reaches it. */
+.landing { opacity: 0 }
+.sky { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden }
+.aura { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 55% at 50% 0%, rgba(255, 214, 120, .55), rgba(255, 170, 205, .3) 45%, rgba(255, 255, 255, 0) 75%); opacity: 0 }
+.falling { position: absolute; left: 0; top: 0; width: 96px; height: 96px; margin: -48px 0 0 -48px; will-change: transform }
+.falling .halo { position: absolute; inset: -60%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 250, 225, .95) 0%, rgba(255, 214, 120, .7) 22%, rgba(255, 170, 205, .45) 45%, rgba(255, 170, 205, 0) 70%); animation: pulse .5s ease-in-out infinite alternate }
+.falling svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 8px #fff6c8) drop-shadow(0 0 18px rgba(255, 190, 90, .9)); animation: spin 2.4s linear infinite }
+/* The bubble the star rides down in: clear in the middle, an iridescent rim, a highlight that stays put
+   while the star turns inside. It pops when the star lands. */
+.falling .bubble { position: absolute; inset: -42%; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .95) 0 5%, rgba(255, 255, 255, 0) 13%),
+    radial-gradient(circle at 68% 74%, rgba(255, 255, 255, .5) 0 3%, rgba(255, 255, 255, 0) 8%),
+    radial-gradient(circle, rgba(255, 255, 255, 0) 56%, rgba(255, 190, 225, .35) 68%, rgba(190, 225, 255, .5) 79%, rgba(255, 232, 160, .6) 89%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 30px rgba(255, 200, 230, .55), inset 0 0 26px rgba(200, 230, 255, .45); animation: wobble 1.1s ease-in-out infinite alternate }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes wobble { from { transform: scale(1, .96) } to { transform: scale(.96, 1.02) } }
+.count.bump { animation: bump .7s cubic-bezier(.3, 1.6, .5, 1) }
+@keyframes bump { 0% { transform: scale(1) } 35% { transform: scale(1.35); color: var(--wood) } 100% { transform: scale(1) } }
+@keyframes pulse { from { transform: scale(.85); opacity: .75 } to { transform: scale(1.15); opacity: 1 } }
+.glint { position: absolute; left: 0; top: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); will-change: transform, opacity }
+.ring { position: absolute; left: 0; top: 0; width: 300px; height: 300px; border-radius: 50%; border: 3px solid rgba(255, 214, 120, .95); box-shadow: 0 0 18px rgba(255, 170, 205, .9), inset 0 0 12px rgba(255, 250, 225, .9) }
 
 .cal { display: grid; gap: 14px }
 .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
@@ -60,7 +90,8 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
 .mark .s { color: var(--sun); text-shadow: 0 0 1px var(--wood) }
 .mark .n { color: var(--ember); font-weight: 700 }
 .mark .p { color: var(--muted) }
-.mark .r { color: var(--muted); font-size: 11px }
+.mark .r, .mark .a { color: var(--muted); font-size: 11px }
+.mark .sp { color: var(--pool); font-size: 11px; font-weight: 700 }
 .notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px }
 .notes li { background: var(--raised); border-radius: var(--r-sm); padding: 8px 12px }
 .notes span { color: var(--muted); font-size: 14px; font-weight: 600; margin-right: 6px }
@@ -79,7 +110,8 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
 <script src="family-auth.js"></script>
 <script>
 (function () {
-  var cfg, data, month, holding = null, dropped = {};
+  var cfg, data, month, holding = null, editing = null, spending = null, dropped = {};
+  function closeForms() { holding = editing = spending = null; }
   var main = document.getElementById("main");
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
@@ -119,7 +151,7 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
       var cx = L + size / 2 + col * size + offset + (jitter(i, 1) - 0.5) * size * 0.25;
       if (cx > R - size / 2) cx -= size;
       var cy = B - size / 2 - row * size * 0.88 + (jitter(i, 2) - 0.5) * size * 0.2;
-      stars += '<path' + (animateLast && i === shown - 1 ? ' class="new-star"' : "") + ' d="' + starPath(cx, cy, size * 0.52, jitter(i, 3) * 1.2) +
+      stars += '<path' + (animateLast && i === shown - 1 ? ' class="landing"' : "") + ' d="' + starPath(cx, cy, size * 0.52, jitter(i, 3) * 1.2) +
         '" fill="var(--sun)" stroke="var(--wood)" stroke-width="1" stroke-linejoin="round"/>';
     }
     return '<svg viewBox="0 0 200 240" role="img" aria-label="' + count + (count === 1 ? " star" : " stars") + ' in the jar">' +
@@ -139,7 +171,16 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
   function jarCard(j) {
     var anim = dropped[j.kid]; dropped[j.kid] = false;
     var acts;
-    if (holding === j.kid) {
+    if (spending === j.kid) {
+      acts = '<form class="spend" data-spend="' + j.kid + '"><div class="row">' +
+        '<label>How many<input id="spend-' + j.kid + '" name="count" type="number" inputmode="numeric" min="1" max="' + j.count + '" step="1" required value="1"></label>' +
+        '<label>Spent on<input name="note" maxlength="300" required placeholder="Ice cream, movie pick…"></label></div>' +
+        '<div class="acts"><button class="btn sun">Spend</button><button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>';
+    } else if (editing === j.kid) {
+      acts = '<form class="edit" data-edit="' + j.kid + '"><label for="count-' + j.kid + '">Stars in ' + esc(j.name) + "’s jar</label>" +
+        '<input id="count-' + j.kid + '" type="number" inputmode="numeric" min="0" max="9999" step="1" required value="' + j.count + '">' +
+        '<button class="btn primary">Save</button><button type="button" class="btn ghost" data-cancel>Cancel</button></form>';
+    } else if (holding === j.kid) {
       acts = '<form class="hold" data-hold="' + j.kid + '"><label for="note-' + j.kid + '">Why no star today? (optional)</label>' +
         '<textarea id="note-' + j.kid + '" maxlength="300" placeholder="What happened">' + esc(j.today === "none" ? j.note : "") + "</textarea>" +
         '<div class="acts"><button class="btn primary">No star today</button><button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>';
@@ -148,7 +189,9 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
         '<button class="btn sun" data-act="star" data-kid="' + j.kid + '"' + (j.today === "star" ? " disabled" : "") + ">Star now</button>" +
         '<button class="btn ghost" data-holdopen="' + j.kid + '">' + (j.today === "none" ? "Edit note" : "No star today") + "</button>" +
         (j.today ? '<button class="btn ghost" data-act="auto" data-kid="' + j.kid + '">Undo today</button>' : "") +
-        '<button class="btn ghost" data-act="remove" data-kid="' + j.kid + '"' + (j.count ? "" : " disabled") + ">Remove a star</button></div>";
+        '<button class="btn ghost" data-spendopen="' + j.kid + '"' + (j.count ? "" : " disabled") + ">Spend stars</button>" +
+        '<button class="btn ghost" data-act="remove" data-kid="' + j.kid + '"' + (j.count ? "" : " disabled") + ">Remove a star</button>" +
+        '<button class="btn ghost" data-editopen="' + j.kid + '">Edit count</button></div>';
     }
     return '<section class="jar" data-jar="' + j.kid + '"><h2>' + esc(j.name) + "</h2>" + jarSvg(j.count, anim) +
       '<div class="count">' + j.count + "<small>" + (j.count === 1 ? "star" : "stars") + " in the jar</small></div>" +
@@ -165,15 +208,18 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
   function byDay(j) { var o = {}; j.days.forEach(function (d) { o[d.day] = d; }); return o; }
   // Closed days only: today isn't decided yet.
   function tally(j, key) {
-    var got = 0, of = 0, out = 0;
+    var got = 0, of = 0, out = 0, adj = 0, sp = 0;
     j.days.forEach(function (d) {
       if (monthKey(d.day) !== key) return;
-      out += d.removed || 0;
+      out += d.removed || 0; adj += d.adjusted || 0;
+      (d.spent || []).forEach(function (x) { sp += x.count; });
       if (d.got === "pending") return;
       of++; if (d.got === "star") got++;
     });
-    return { got: got, of: of, out: out };
+    return { got: got, of: of, out: out, adj: adj, sp: sp };
   }
+  function shortDay(day) { return MONTHS[+day.slice(5, 7) - 1].slice(0, 3) + " " + (+day.slice(8)); }
+  function signed(n) { return n > 0 ? "+" + n : "−" + -n; }
   function pct(t) { return t.of ? Math.round(100 * t.got / t.of) : null; }
 
   function calendar() {
@@ -191,7 +237,9 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
         if (prev !== null) line += p > prev ? ", up from " + prev + "% the month before" : p < prev ? ", down from " + prev + "% the month before" : ", same as the month before";
         line += ".";
       }
+      if (t.sp) line += " " + t.sp + " spent.";
       if (t.out) line += " " + t.out + (t.out === 1 ? " star" : " stars") + " taken out.";
+      if (t.adj) line += " Count edited by " + signed(t.adj) + ".";
       return "<div><strong>" + esc(j.name) + ": " + t.got + " of " + t.of + " days</strong><p>" + line + "</p></div>";
     }).join("");
 
@@ -203,7 +251,9 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
         var d = maps[k][day]; if (!d) return "";
         any = true;
         var sym = d.got === "star" ? '<span class="s" title="Star">★</span>' : d.got === "none" ? '<span class="n" title="No star">✕</span>' : '<span class="p" title="Not yet">○</span>';
-        return '<div class="mark"><span class="k">' + esc(j.name.charAt(0)) + "</span>" + sym + (d.removed ? '<span class="r">−' + d.removed + "</span>" : "") + "</div>";
+        return '<div class="mark"><span class="k">' + esc(j.name.charAt(0)) + "</span>" + sym + (d.removed ? '<span class="r" title="Taken out">−' + d.removed + "</span>" : "") +
+          (d.spent ? '<span class="sp" title="Spent">🛍−' + d.spent.reduce(function (a, x) { return a + x.count; }, 0) + "</span>" : "") +
+          (d.adjusted ? '<span class="a" title="Count edited">✎' + signed(d.adjusted) + "</span>" : "") + "</div>";
       }).join("");
       cells += '<div class="day' + (any ? "" : " off") + (day === data.today ? " is-today" : "") + '"><b>' + dnum + "</b>" + marks + "</div>";
     }
@@ -214,7 +264,19 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
     });
     notes.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
     var noteList = notes.length ? '<h3>Why stars were held back</h3><ul class="notes">' + notes.map(function (n) {
-      return "<li><span>" + esc(n.name) + ", " + MONTHS[+n.day.slice(5, 7) - 1].slice(0, 3) + " " + (+n.day.slice(8)) + "</span>" + esc(n.note) + "</li>";
+      return "<li><span>" + esc(n.name) + ", " + shortDay(n.day) + "</span>" + esc(n.note) + "</li>";
+    }).join("") + "</ul>" : "";
+
+    var spends = [];
+    data.jars.forEach(function (j) {
+      j.days.forEach(function (d) {
+        if (monthKey(d.day) !== month) return;
+        (d.spent || []).forEach(function (x) { spends.push({ day: d.day, name: j.name, count: x.count, note: x.note }); });
+      });
+    });
+    spends.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+    var spendList = spends.length ? '<h3>What stars were spent on</h3><ul class="notes spends">' + spends.map(function (n) {
+      return "<li><span>" + esc(n.name) + ", " + shortDay(n.day) + " · " + n.count + " ★</span>" + esc(n.note) + "</li>";
     }).join("") + "</ul>" : "";
 
     return '<section class="cal"><div class="cal-head">' +
@@ -223,7 +285,7 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
       '<button class="btn ghost" data-month="1" aria-label="Next month"' + (month >= maxM ? " disabled" : "") + ">→</button></div>" +
       '<div class="summary">' + sum + "</div>" +
       '<div class="grid">' + cells + "</div>" +
-      '<p class="legend">★ star · ✕ held back · ○ not decided yet · −1 star taken out</p>' + noteList + "</section>";
+      '<p class="legend">★ star · ✕ held back · ○ not decided yet · 🛍−2 spent · −1 taken out · ✎ count edited</p>' + noteList + spendList + "</section>";
   }
 
   function render() {
@@ -231,18 +293,138 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
       data.jars.map(jarCard).join("") + "</div>" + calendar() + "</div>";
     var ta = holding && document.getElementById("note-" + holding);
     if (ta) ta.focus();
+    var num = (editing && document.getElementById("count-" + editing)) || (spending && document.getElementById("spend-" + spending));
+    if (num) { num.focus(); num.select(); }
+    var landing = main.querySelector(".landing");
+    if (landing) descend(landing);
+  }
+
+  // ---- The descent. A big glowing star floats down from the top of the screen, swaying, spinning and
+  // shedding glitter, and settles into its place in the jar with a burst of sparkles. Plain JS and
+  // the Web Animations API; where that's missing (or motion is turned down) the star just appears.
+  var GLINT = ["#fff8d6", "#ffd66b", "#ffb3d1", "#ffffff", "#f6c445", "#ffc9e3"];
+  // Brighter ones for the landing, which bursts over the light page rather than a glow.
+  var BURST = ["#f5b400", "#ff6fae", "#b98cff", "#ffcf3d", "#ff9ccb", "#ffe27a"];
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function landed(el) { el.classList.remove("landing"); }
+  // At most this many sparkles at once: each is a layer, and too many make browsers drop the page's
+  // own tiles (it blanks for a moment). No filter on them for the same reason: the white heart
+  // of the gradient is the glint.
+  // The trail keeps to its own smaller share, so the landing burst always has room.
+  var MAX_GLINTS = 240, TRAIL_GLINTS = 120, glints = 0;
+  function glint(sky, x, y, o) {
+    if (glints >= (o.trail ? TRAIL_GLINTS : MAX_GLINTS)) return;
+    var g = document.createElement("div"), size = o.size || rnd(6, 16);
+    g.className = "glint";
+    g.style.width = g.style.height = size + "px";
+    var hues = o.burst ? BURST : GLINT;
+    g.style.background = "radial-gradient(circle, #fff 0 16%, " + hues[Math.floor(Math.random() * hues.length)] + " 42%)";
+    sky.appendChild(g); glints++;
+    var spin = rnd(-180, 180);
+    g.animate([
+      { transform: "translate(" + x + "px," + y + "px) scale(0) rotate(0deg)", opacity: 1 },
+      { transform: "translate(" + (x + o.dx * .4) + "px," + (y + o.dy * .4) + "px) scale(1.2) rotate(" + spin / 2 + "deg)", opacity: 1, offset: .3 },
+      { transform: "translate(" + (x + o.dx) + "px," + (y + o.dy) + "px) scale(0) rotate(" + spin + "deg)", opacity: 0 },
+    ], { duration: o.ms || rnd(700, 1300), easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = function () { g.remove(); glints--; };
+  }
+  function descend(target) {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !target.animate || !target.getBoundingClientRect) return landed(target);
+    var box = target.getBoundingClientRect();
+    if (!box.width) return landed(target);
+    var tx = box.left + box.width / 2, ty = box.top + box.height / 2;
+    var W = window.innerWidth, H = window.innerHeight;
+    if (ty < 0 || ty > H) { target.scrollIntoView({ block: "center" }); box = target.getBoundingClientRect(); tx = box.left + box.width / 2; ty = box.top + box.height / 2; }
+
+    var sky = document.createElement("div"); sky.className = "sky";
+    var aura = document.createElement("div"); aura.className = "aura"; sky.appendChild(aura);
+    var star = document.createElement("div"); star.className = "falling";
+    star.innerHTML = '<div class="halo"></div><div class="bubble"></div><svg viewBox="-50 -50 100 100">' +
+      '<path d="' + starPath(0, 0, 46, 0) + '" fill="#ffd34d" stroke="#fff6c8" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="' + starPath(0, 0, 22, 0) + '" fill="#fff8d6" opacity=".85"/></svg>';
+    sky.appendChild(star);
+    document.body.appendChild(sky);
+
+    // The path: in from above the top of the screen quickly, then a slow, swaying float down that
+    // settles gently into the jar, shrinking from big and bright to the size of the jar's stars.
+    var DUR = 4200, x0 = W / 2 + (tx < W / 2 ? 1 : -1) * Math.min(160, W / 4), y0 = -170, end = Math.max(.15, box.width / 96), frames = [];
+    for (var i = 0; i <= 60; i++) {
+      var p = i / 60, e = 1 - Math.pow(1 - p, 2.4);
+      var x = x0 + (tx - x0) * e + Math.sin(p * Math.PI * 2.5) * 80 * (1 - p);
+      var y = y0 + (ty - y0) * e;
+      var s = 2 + (end - 2) * Math.pow(p, 2.2); // stays big through most of the fall, shrinks at the end
+      frames.push({ transform: "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + s.toFixed(3) + ")" });
+    }
+    aura.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: .8, offset: .8 }, { opacity: 0 }], { duration: DUR + 900, fill: "forwards" });
+    var fall = star.animate(frames, { duration: DUR, easing: "linear", fill: "forwards" });
+
+    // Glitter shed along the way: a few sparkles a frame from wherever the star is right now.
+    var shedding = true;
+    (function shed() {
+      if (!shedding) return;
+      var r = star.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var spread = Math.max(20, r.width * .5);
+      for (var k = 0; k < 3; k++) glint(sky, cx + rnd(-spread, spread), cy + rnd(-spread, spread), { dx: rnd(-70, 70), dy: rnd(40, 200), size: rnd(8, 22), ms: rnd(900, 1800), trail: true });
+      requestAnimationFrame(shed);
+    })();
+    // A first shower of glitter across the top as the sky opens.
+    for (var k = 0; k < 50; k++) glint(sky, rnd(0, W), rnd(-10, H * .35), { dx: rnd(-40, 40), dy: rnd(80, 300), size: rnd(6, 20), ms: rnd(1400, 2800) });
+
+    function now0() { return document.querySelector(".landing") || target; } // the page may have redrawn meanwhile
+    fall.onfinish = function () {
+      shedding = false;
+      // The bubble pops: it swells and vanishes, the star inside fades into its place in the jar.
+      star.querySelector(".bubble").animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.7)", opacity: 0 }], { duration: 260, easing: "ease-out", fill: "forwards" });
+      star.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+      var num = now0().closest(".jar"); num = num && num.querySelector(".count");
+      if (num) { num.classList.remove("bump"); void num.offsetWidth; num.classList.add("bump"); }
+      var now = now0();
+      landed(now);
+      now.style.transformBox = "fill-box"; now.style.transformOrigin = "center";
+      now.animate([{ transform: "scale(2.4)" }, { transform: "scale(.8)", offset: .6 }, { transform: "scale(1)" }], { duration: 600, easing: "ease-out" });
+      // The jar glows: a soft light in the sky layer over it (animating a filter on the jar itself
+      // repaints the whole page on some browsers).
+      var jar = now.closest("svg"), jb = jar && jar.getBoundingClientRect();
+      if (jb && jb.width) {
+        var glow = document.createElement("div"); glow.className = "aura";
+        glow.style.background = "radial-gradient(closest-side, rgba(255, 236, 170, .85), rgba(255, 190, 225, .45) 55%, rgba(255, 255, 255, 0))";
+        glow.style.inset = "auto"; glow.style.left = (jb.left - jb.width * .4) + "px"; glow.style.top = (jb.top - jb.height * .3) + "px";
+        glow.style.width = (jb.width * 1.8) + "px"; glow.style.height = (jb.height * 1.6) + "px";
+        sky.appendChild(glow);
+        glow.animate([{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "scale(1)", offset: .25 }, { opacity: 0, transform: "scale(1.1)" }], { duration: 1800, easing: "ease-out", fill: "forwards" });
+      }
+      // The landing: a ring of light and sparkles flung out all around.
+      [0, 160, 340].forEach(function (delay) {
+        // Scaled, not resized, so the ring never costs a layout.
+        var ring = document.createElement("div"); ring.className = "ring"; sky.appendChild(ring);
+        ring.animate([
+          { transform: "translate(" + (tx - 150) + "px," + (ty - 150) + "px) scale(.04)", opacity: 1 },
+          { transform: "translate(" + (tx - 150) + "px," + (ty - 150) + "px) scale(1)", opacity: 0 },
+        ], { duration: 1000, delay: delay, easing: "cubic-bezier(.1,.8,.3,1)", fill: "both" });
+      });
+      for (var k = 0; k < 80; k++) {
+        var a = rnd(0, Math.PI * 2), d = rnd(60, 280);
+        glint(sky, tx, ty, { dx: Math.cos(a) * d, dy: Math.sin(a) * d - 30, size: rnd(12, 30), ms: rnd(1000, 1900), burst: true });
+      }
+      // and a last soft shower of glitter over the jar
+      setTimeout(function () {
+        for (var k = 0; k < 30; k++) glint(sky, tx + rnd(-120, 120), ty - rnd(60, 220), { dx: rnd(-20, 20), dy: rnd(100, 220), size: rnd(8, 18), ms: rnd(1200, 2000), burst: true });
+      }, 250);
+      setTimeout(function () { sky.remove(); glints = 0; }, 3200);
+    };
   }
 
   function jarOf(kid) { for (var i = 0; i < data.jars.length; i++) if (data.jars[i].kid === kid) return data.jars[i]; }
   function put(j) { for (var i = 0; i < data.jars.length; i++) if (data.jars[i].kid === j.kid) data.jars[i] = j; }
 
-  function send(kid, action, note) {
+  function send(kid, action, note, count) {
     var j = jarOf(kid), before = j.count;
-    return api("POST", "/jars/" + kid, { action: action, rev: j.rev, note: note }).then(function (res) {
+    return api("POST", "/jars/" + kid, { action: action, rev: j.rev, note: note, count: count }).then(function (res) {
       return res.json().then(function (body) {
-        if (res.status === 409) { put(body.jar); holding = null; render(); status("Someone else just changed " + body.jar.name + "’s jar. Here it is now."); return; }
+        if (res.status === 409) { put(body.jar); closeForms(); render(); status("Someone else just changed " + body.jar.name + "’s jar. Here it is now."); return; }
         if (!res.ok) throw new Error(body.error || res.status);
-        holding = null; dropped[kid] = body.count > before; put(body); render();
+        // Only a star given now makes the descent; an edit just changes the number.
+        closeForms(); dropped[kid] = action === "star" && body.count > before; put(body); render();
       });
     }).catch(function () { status("Couldn’t save. Try again."); });
   }
@@ -252,14 +434,29 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
     if (b.dataset.act) {
       if (b.dataset.act === "remove" && !window.confirm("Take a star out of " + jarOf(b.dataset.kid).name + "’s jar?")) return;
       send(b.dataset.kid, b.dataset.act);
-    } else if (b.dataset.holdopen) { holding = b.dataset.holdopen; render(); }
-    else if (b.hasAttribute("data-cancel")) { holding = null; render(); }
+    } else if (b.dataset.holdopen) { closeForms(); holding = b.dataset.holdopen; render(); }
+    else if (b.dataset.editopen) { closeForms(); editing = b.dataset.editopen; render(); }
+    else if (b.dataset.spendopen) { closeForms(); spending = b.dataset.spendopen; render(); }
+    else if (b.hasAttribute("data-cancel")) { closeForms(); render(); }
     else if (b.dataset.month) { month = shiftMonth(month, +b.dataset.month); render(); }
   });
   main.addEventListener("submit", function (e) {
-    var f = e.target.closest("[data-hold]"); if (!f) return;
-    e.preventDefault();
-    send(f.dataset.hold, "none", f.querySelector("textarea").value);
+    var f = e.target.closest("[data-hold]"), ed = e.target.closest("[data-edit]"), sp = e.target.closest("[data-spend]");
+    if (sp) {
+      e.preventDefault();
+      var c = Number(sp.elements.count.value), what = sp.elements.note.value.trim(), have = jarOf(sp.dataset.spend).count;
+      if (!(c >= 1 && Math.floor(c) === c)) return status("Spend a whole number of stars, at least 1.");
+      if (c > have) return status("There " + (have === 1 ? "is only 1 star" : "are only " + have + " stars") + " in the jar.");
+      if (!what) return status("Say what the stars were spent on.");
+      send(sp.dataset.spend, "spend", what, c);
+    }
+    if (f) { e.preventDefault(); send(f.dataset.hold, "none", f.querySelector("textarea").value); }
+    if (ed) {
+      e.preventDefault();
+      var n = Number(ed.querySelector("input").value);
+      if (!(n >= 0 && n <= 9999 && Math.floor(n) === n)) return status("The count is a whole number from 0 to 9999.");
+      send(ed.dataset.edit, "edit", undefined, n);
+    }
   });
 
   function gate(msg) {

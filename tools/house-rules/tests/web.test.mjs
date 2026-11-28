@@ -61,7 +61,7 @@ test('star now drops a star in and can’t be given twice', async () => {
   await p.click('[data-jar="tempi"] [data-act="star"]');
   assert.equal(p.count('tempi'), 1);
   assert.equal(p.stars('tempi'), 1);
-  assert.ok(p.el('[data-jar="tempi"] .new-star'));
+  assert.equal(p.d.querySelectorAll('.landing').length, 0); // no animation API in jsdom: it lands at once
   assert.ok(p.el('[data-jar="tempi"] [data-act="star"]').disabled);
   assert.equal(p.count('bastion'), 0);
   p.close();
@@ -102,5 +102,42 @@ test('the calendar summarizes the month against the one before', async () => {
   assert.ok(p.el('[data-month="-1"]').disabled);
   assert.match(p.el('.notes').textContent, /Tempi, Nov 20.*Lied about homework/);
   assert.equal(p.d.querySelectorAll('.day .n').length, 1);
+  p.close();
+});
+
+test('edit count sets the jar to a number and the calendar marks it', async () => {
+  const p = await open();
+  await p.click('[data-editopen="bastion"]');
+  p.el('#count-bastion').value = '12';
+  await p.submit('[data-edit="bastion"]');
+  assert.equal(p.count('bastion'), 12);
+  assert.equal(p.stars('bastion'), 12);
+  assert.match(p.el('.is-today').textContent, /✎\+12/);
+  assert.match(p.el('.summary').textContent, /Count edited by \+12/);
+  await p.click('[data-editopen="bastion"]');
+  p.el('#count-bastion').value = '-3';
+  await p.submit('[data-edit="bastion"]');
+  assert.equal(p.count('bastion'), 12);
+  assert.match(p.el('#status').textContent, /whole number/);
+  p.close();
+});
+
+test('spend stars: how many and on what, listed under the calendar', async () => {
+  await call('GET', '/jars', undefined, token());
+  mock.timers.setTime(NOON + 4 * DAY);
+  const p = await open();
+  await p.click('[data-spendopen="tempi"]');
+  const f = p.el('[data-spend="tempi"]');
+  f.elements.count.value = '6';
+  f.elements.note.value = 'Ice cream';
+  await p.submit('[data-spend="tempi"]');
+  assert.match(p.el('#status').textContent, /only 4 stars/);
+  f.elements.count.value = '3';
+  await p.submit('[data-spend="tempi"]');
+  assert.equal(p.count('tempi'), 1);
+  assert.match(p.el('.spends').textContent, /Tempi, Dec 6 · 3 ★Ice cream/);
+  assert.match(p.el('.is-today').textContent, /🛍−3/);
+  assert.match(p.el('.summary').textContent, /3 spent/);
+  assert.ok(p.el('[data-spendopen="bastion"]'));
   p.close();
 });
