@@ -29,6 +29,7 @@ with OpenTofu. The users are Luke and Amber (and invitees). The operator is Luke
 | `tools/tempi` | tempi.dot-y.co | `family_tempi` | An OT course, served to members only |
 | `tools/boards` | boards.dot-y.co | `lukes_boards` | Field guide + flashcards for two nonprofit boards; the guide lives in gitignored `private/` |
 | `tools/cheer-research` | cheer-research.dot-y.co | `lukes_research` | Market research for a youth activities SaaS (cheer and dance first): guide, players, money flows + calculator, flashcards; the guide lives in gitignored `private/` |
+| `tools/house-rules` | house-rules.dot-y.co | `family_house_rules` | Bastion’s and Tempi’s star jars: a star each day unless an admin holds it back (with a note), star now, remove one; a month calendar of progress. Every member is an admin (Luke, Amber, Amanda) |
 | `tools/house-hunt` | house-hunt.dot-y.co | `family_house_hunt` | Neighborhoods on a map, ranked listings; listing emails to househunt@dot-y.co are filed by Claude |
 | `tools/chamber` | chamber.dot-y.co | `lukes_chamber` | Mushroom chamber: Arduino firmware + build notes; the board posts telemetry to `POST /ingest` (device key), the page shows it and sets the board’s settings |
 | `tools/house` | house.dot-y.co | `family_house` | Home Assistant by room, per-person grants; a relay at home dials out (WebSocket, device key) and reports only what `relay/ceiling.json` exposes; automations (made through Dot) run on the relay. Notes in `tools/house/AGENTS.md` |

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House rules</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="family.css">
+<style>
+/* Layout: two jars side by side (stacked on a phone), each with its count, today's mark and the
+   admin buttons; below them, a month calendar of both kids with that month's held-back notes. */
+.wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 28px }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap }
+.top a { color: var(--muted); text-decoration: none; font-size: 14px }
+h1 { font-size: clamp(32px, 6vw, 48px) }
+.lede { color: var(--muted); margin: 6px 0 0 }
+.status { color: var(--muted); font-size: 14px; min-height: 1.4em; margin: 0 }
+.jars { display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
+@media (max-width: 620px) { .jars { grid-template-columns: 1fr } }
+.jar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px; display: grid; gap: 12px; align-content: start; justify-items: center; text-align: center; min-width: 0 }
+.jar h2 { margin: 0; font-size: 26px }
+.count { font-family: var(--display); font-size: 56px; line-height: 1; font-weight: 700; color: var(--ink) }
+.count small { display: block; font-family: var(--body); font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 4px }
+.jar svg { width: 100%; max-width: 220px; height: auto; display: block }
+.today { margin: 0; font-weight: 600 }
+.today.star { color: var(--wood) }
+.today.none { color: var(--ember) }
+.today.pending { color: var(--muted) }
+.today q { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; quotes: "“" "”" }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center }
+.acts .btn { padding: 8px 16px }
+.btn[disabled] { opacity: .45; cursor: default }
+.hold { display: grid; gap: 8px; width: 100%; text-align: left }
+.hold label { font-weight: 600; font-size: 14px }
+.hold textarea { background: var(--raised); border: 1.5px solid transparent; border-radius: var(--r-sm); padding: 9px 12px; color: var(--ink); font: inherit; min-height: 70px; resize: vertical }
+.hold textarea:focus { border-color: var(--pool); outline: none }
+.hold .acts { justify-content: flex-start }
+@keyframes drop { from { transform: translateY(-140px); opacity: 0 } 60% { opacity: 1 } to { transform: none } }
+.new-star { animation: drop .7s cubic-bezier(.3, 1.4, .6, 1) both }
+@media (prefers-reduced-motion: reduce) { .new-star { animation: none } }
+
+.cal { display: grid; gap: 14px }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.cal-head h2 { margin: 0; font-size: 24px }
+.cal-head .btn { padding: 6px 14px }
+.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+@media (max-width: 620px) { .summary { grid-template-columns: 1fr } }
+.summary div { background: var(--raised); border-radius: var(--r-sm); padding: 10px 14px }
+.summary strong { font-size: 18px }
+.summary p { margin: 2px 0 0; color: var(--muted); font-size: 14px }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px }
+.dow { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; text-transform: uppercase; letter-spacing: .05em }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); min-height: 64px; padding: 4px 6px; display: grid; align-content: start; gap: 2px; font-size: 13px; min-width: 0 }
+.day.empty { background: none; border-color: transparent }
+.day.off { opacity: .45 }
+.day.is-today { border-color: var(--pool); border-width: 2px }
+.day b { font-size: 12px; color: var(--muted); font-weight: 700 }
+.mark { display: flex; align-items: center; gap: 3px; white-space: nowrap; overflow: hidden }
+.mark .k { font-weight: 700; font-size: 11px; color: var(--muted); width: 1.1em }
+.mark .s { color: var(--sun); text-shadow: 0 0 1px var(--wood) }
+.mark .n { color: var(--ember); font-weight: 700 }
+.mark .p { color: var(--muted) }
+.mark .r { color: var(--muted); font-size: 11px }
+.notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px }
+.notes li { background: var(--raised); border-radius: var(--r-sm); padding: 8px 12px }
+.notes span { color: var(--muted); font-size: 14px; font-weight: 600; margin-right: 6px }
+.legend { color: var(--muted); font-size: 13px; margin: 0 }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><a href="https://dot-y.co/">← dot-y.co</a><button class="btn ghost" id="signout" hidden>Sign out</button></div>
+  <div>
+    <h1>House rules</h1>
+    <p class="lede">A great day earns a star. Each day’s star drops in at midnight unless it’s held back.</p>
+  </div>
+  <div id="main"><p class="status">Loading…</p></div>
+</div>
+<script src="family-auth.js"></script>
+<script>
+(function () {
+  var cfg, data, month, holding = null, dropped = {};
+  var main = document.getElementById("main");
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+  function status(msg) { var s = document.getElementById("status"); if (s) s.textContent = msg || ""; }
+
+  function api(method, path, body) {
+    return FamilyAuth.accessToken().then(function (tok) {
+      if (!tok) { FamilyAuth.login(); return new Promise(function () {}); }
+      return fetch(cfg.apiUrl + path, {
+        method: method,
+        headers: { authorization: "Bearer " + tok, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    });
+  }
+
+  // ---- The jar: stars stacked from the bottom, a little jitter so it looks poured, not gridded.
+  // Stars shrink as the jar fills; past what fits at the smallest size the count still says it all.
+  function starPath(cx, cy, r, turn) {
+    var pts = [];
+    for (var i = 0; i < 10; i++) {
+      var a = turn + Math.PI * i / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r;
+      pts.push((cx + rr * Math.cos(a)).toFixed(1) + "," + (cy + rr * Math.sin(a)).toFixed(1));
+    }
+    return "M" + pts.join("L") + "Z";
+  }
+  function jitter(i, k) { var x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
+  function jarSvg(count, animateLast) {
+    var L = 34, R = 166, B = 222, T = 70, size, cols, rows, sizes = [26, 20, 15, 11, 8];
+    for (var s = 0; s < sizes.length; s++) {
+      size = sizes[s]; cols = Math.floor((R - L) / size); rows = Math.floor((B - T) / (size * 0.88));
+      if (cols * rows >= count) break;
+    }
+    var shown = Math.min(count, cols * rows), stars = "";
+    for (var i = 0; i < shown; i++) {
+      var row = Math.floor(i / cols), col = i % cols, offset = row % 2 ? size / 2 : 0;
+      var cx = L + size / 2 + col * size + offset + (jitter(i, 1) - 0.5) * size * 0.25;
+      if (cx > R - size / 2) cx -= size;
+      var cy = B - size / 2 - row * size * 0.88 + (jitter(i, 2) - 0.5) * size * 0.2;
+      stars += '<path' + (animateLast && i === shown - 1 ? ' class="new-star"' : "") + ' d="' + starPath(cx, cy, size * 0.52, jitter(i, 3) * 1.2) +
+        '" fill="var(--sun)" stroke="var(--wood)" stroke-width="1" stroke-linejoin="round"/>';
+    }
+    return '<svg viewBox="0 0 200 240" role="img" aria-label="' + count + (count === 1 ? " star" : " stars") + ' in the jar">' +
+      '<rect x="52" y="14" width="96" height="22" rx="6" fill="var(--wood)"/>' +
+      '<path d="M60 36 H140 V48 C170 52 182 66 182 92 V212 C182 226 172 234 158 234 H42 C28 234 18 226 18 212 V92 C18 66 30 52 60 48 Z" fill="var(--raised)" stroke="var(--wood)" stroke-width="3"/>' +
+      stars +
+      '<path d="M34 96 C34 80 40 70 52 66" stroke="var(--surface)" stroke-width="6" stroke-linecap="round" fill="none" opacity=".8"/>' +
+      "</svg>";
+  }
+
+  function todayLine(j) {
+    if (j.today === "star") return '<p class="today star">★ Today’s star is in</p>';
+    if (j.today === "none") return '<p class="today none">No star today' + (j.note ? "<q>" + esc(j.note) + "</q>" : "") + "</p>";
+    return '<p class="today pending">Today’s star drops in at midnight</p>';
+  }
+
+  function jarCard(j) {
+    var anim = dropped[j.kid]; dropped[j.kid] = false;
+    var acts;
+    if (holding === j.kid) {
+      acts = '<form class="hold" data-hold="' + j.kid + '"><label for="note-' + j.kid + '">Why no star today? (optional)</label>' +
+        '<textarea id="note-' + j.kid + '" maxlength="300" placeholder="What happened">' + esc(j.today === "none" ? j.note : "") + "</textarea>" +
+        '<div class="acts"><button class="btn primary">No star today</button><button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>';
+    } else {
+      acts = '<div class="acts">' +
+        '<button class="btn sun" data-act="star" data-kid="' + j.kid + '"' + (j.today === "star" ? " disabled" : "") + ">Star now</button>" +
+        '<button class="btn ghost" data-holdopen="' + j.kid + '">' + (j.today === "none" ? "Edit note" : "No star today") + "</button>" +
+        (j.today ? '<button class="btn ghost" data-act="auto" data-kid="' + j.kid + '">Undo today</button>' : "") +
+        '<button class="btn ghost" data-act="remove" data-kid="' + j.kid + '"' + (j.count ? "" : " disabled") + ">Remove a star</button></div>";
+    }
+    return '<section class="jar" data-jar="' + j.kid + '"><h2>' + esc(j.name) + "</h2>" + jarSvg(j.count, anim) +
+      '<div class="count">' + j.count + "<small>" + (j.count === 1 ? "star" : "stars") + " in the jar</small></div>" +
+      todayLine(j) + acts + "</section>";
+  }
+
+  // ---- The calendar: one month, both kids in each day. A month's summary compares it to the one before.
+  function monthKey(day) { return day.slice(0, 7); }
+  function shiftMonth(key, n) {
+    var y = +key.slice(0, 4), m = +key.slice(5, 7) - 1 + n;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return y + "-" + (m < 9 ? "0" : "") + (m + 1);
+  }
+  function byDay(j) { var o = {}; j.days.forEach(function (d) { o[d.day] = d; }); return o; }
+  // Closed days only: today isn't decided yet.
+  function tally(j, key) {
+    var got = 0, of = 0, out = 0;
+    j.days.forEach(function (d) {
+      if (monthKey(d.day) !== key) return;
+      out += d.removed || 0;
+      if (d.got === "pending") return;
+      of++; if (d.got === "star") got++;
+    });
+    return { got: got, of: of, out: out };
+  }
+  function pct(t) { return t.of ? Math.round(100 * t.got / t.of) : null; }
+
+  function calendar() {
+    var first = data.jars.reduce(function (a, j) { return j.days.length && j.days[0].day < a ? j.days[0].day : a; }, data.today);
+    var minM = monthKey(first), maxM = monthKey(data.today);
+    var y = +month.slice(0, 4), m = +month.slice(5, 7) - 1;
+    var lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), len = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var maps = data.jars.map(byDay);
+
+    var sum = data.jars.map(function (j) {
+      var t = tally(j, month), p = pct(t), prev = pct(tally(j, shiftMonth(month, -1))), line;
+      if (!t.of) line = "No finished days yet this month.";
+      else {
+        line = p + "% of days";
+        if (prev !== null) line += p > prev ? ", up from " + prev + "% the month before" : p < prev ? ", down from " + prev + "% the month before" : ", same as the month before";
+        line += ".";
+      }
+      if (t.out) line += " " + t.out + (t.out === 1 ? " star" : " stars") + " taken out.";
+      return "<div><strong>" + esc(j.name) + ": " + t.got + " of " + t.of + " days</strong><p>" + line + "</p></div>";
+    }).join("");
+
+    var cells = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(function (d) { return '<div class="dow">' + d + "</div>"; }).join("");
+    for (var i = 0; i < lead; i++) cells += '<div class="day empty"></div>';
+    for (var dnum = 1; dnum <= len; dnum++) {
+      var day = month + "-" + (dnum < 10 ? "0" : "") + dnum, any = false;
+      var marks = data.jars.map(function (j, k) {
+        var d = maps[k][day]; if (!d) return "";
+        any = true;
+        var sym = d.got === "star" ? '<span class="s" title="Star">★</span>' : d.got === "none" ? '<span class="n" title="No star">✕</span>' : '<span class="p" title="Not yet">○</span>';
+        return '<div class="mark"><span class="k">' + esc(j.name.charAt(0)) + "</span>" + sym + (d.removed ? '<span class="r">−' + d.removed + "</span>" : "") + "</div>";
+      }).join("");
+      cells += '<div class="day' + (any ? "" : " off") + (day === data.today ? " is-today" : "") + '"><b>' + dnum + "</b>" + marks + "</div>";
+    }
+
+    var notes = [];
+    data.jars.forEach(function (j) {
+      j.days.forEach(function (d) { if (d.note && monthKey(d.day) === month) notes.push({ day: d.day, name: j.name, note: d.note }); });
+    });
+    notes.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+    var noteList = notes.length ? '<h3>Why stars were held back</h3><ul class="notes">' + notes.map(function (n) {
+      return "<li><span>" + esc(n.name) + ", " + MONTHS[+n.day.slice(5, 7) - 1].slice(0, 3) + " " + (+n.day.slice(8)) + "</span>" + esc(n.note) + "</li>";
+    }).join("") + "</ul>" : "";
+
+    return '<section class="cal"><div class="cal-head">' +
+      '<button class="btn ghost" data-month="-1" aria-label="Previous month"' + (month <= minM ? " disabled" : "") + ">←</button>" +
+      "<h2>" + MONTHS[m] + " " + y + "</h2>" +
+      '<button class="btn ghost" data-month="1" aria-label="Next month"' + (month >= maxM ? " disabled" : "") + ">→</button></div>" +
+      '<div class="summary">' + sum + "</div>" +
+      '<div class="grid">' + cells + "</div>" +
+      '<p class="legend">★ star · ✕ held back · ○ not decided yet · −1 star taken out</p>' + noteList + "</section>";
+  }
+
+  function render() {
+    main.innerHTML = '<div style="display:grid;gap:28px"><p class="status" id="status"></p><div class="jars">' +
+      data.jars.map(jarCard).join("") + "</div>" + calendar() + "</div>";
+    var ta = holding && document.getElementById("note-" + holding);
+    if (ta) ta.focus();
+  }
+
+  function jarOf(kid) { for (var i = 0; i < data.jars.length; i++) if (data.jars[i].kid === kid) return data.jars[i]; }
+  function put(j) { for (var i = 0; i < data.jars.length; i++) if (data.jars[i].kid === j.kid) data.jars[i] = j; }
+
+  function send(kid, action, note) {
+    var j = jarOf(kid), before = j.count;
+    return api("POST", "/jars/" + kid, { action: action, rev: j.rev, note: note }).then(function (res) {
+      return res.json().then(function (body) {
+        if (res.status === 409) { put(body.jar); holding = null; render(); status("Someone else just changed " + body.jar.name + "’s jar. Here it is now."); return; }
+        if (!res.ok) throw new Error(body.error || res.status);
+        holding = null; dropped[kid] = body.count > before; put(body); render();
+      });
+    }).catch(function () { status("Couldn’t save. Try again."); });
+  }
+
+  main.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.act) {
+      if (b.dataset.act === "remove" && !window.confirm("Take a star out of " + jarOf(b.dataset.kid).name + "’s jar?")) return;
+      send(b.dataset.kid, b.dataset.act);
+    } else if (b.dataset.holdopen) { holding = b.dataset.holdopen; render(); }
+    else if (b.hasAttribute("data-cancel")) { holding = null; render(); }
+    else if (b.dataset.month) { month = shiftMonth(month, +b.dataset.month); render(); }
+  });
+  main.addEventListener("submit", function (e) {
+    var f = e.target.closest("[data-hold]"); if (!f) return;
+    e.preventDefault();
+    send(f.dataset.hold, "none", f.querySelector("textarea").value);
+  });
+
+  function gate(msg) {
+    main.innerHTML = '<p class="status">' + esc(msg) + '</p><button class="btn primary" id="signin">Sign in</button>';
+    document.getElementById("signin").onclick = function () { FamilyAuth.login(); };
+  }
+
+  fetch("config.json").then(function (r) { return r.json(); }).then(function (c) {
+    cfg = c;
+    return FamilyAuth.init(c);
+  }).then(function (user) {
+    if (!user) return FamilyAuth.autoLogin() || gate("Sign in with your family account.");
+    document.getElementById("signout").hidden = false;
+    document.getElementById("signout").onclick = function () { FamilyAuth.logout(); };
+    return api("GET", "/jars").then(function (res) {
+      if (res.status === 403) return gate("Your account doesn’t have access to House rules yet.");
+      if (!res.ok) throw new Error("Couldn’t load (" + res.status + "). Reload to try again.");
+      return res.json().then(function (body) { data = body; month = monthKey(body.today); render(); });
+    });
+  }).catch(function (e) { gate(e.message); });
+})();
+</script>
+</body>
+</html>
