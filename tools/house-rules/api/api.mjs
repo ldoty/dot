@@ -55,6 +55,25 @@ const raw = (jar, today) => earned(jar, today) - sum(jar.removedOn) + sum(jar.ad
 // In the jar now; never below zero (taking back today's star after one was removed can't go negative).
 const inJar = (jar, today) => Math.max(0, raw(jar, today));
 
+// Taking stars out can't take the jar below empty. If a change would (today's star given, taken out,
+// then taken back) the part that took out nothing is cancelled: first from today's removals and
+// spends, then as an edit. Otherwise that hidden debt would swallow the next star given (a jar at -1
+// shows 0, and Star now only brings it to 0). Rows the first release left in debt heal on their next change.
+function heal(jar, today) {
+  let debt = -raw(jar, today);
+  if (debt <= 0) return;
+  const took = Math.min(debt, jar.removedOn[today] || 0);
+  if (took) { jar.removedOn[today] -= took; if (!jar.removedOn[today]) delete jar.removedOn[today]; debt -= took; }
+  const spends = jar.spentOn[today] || [];
+  while (debt > 0 && spends.length) {
+    const last = spends[spends.length - 1], back = Math.min(debt, last.count);
+    last.count -= back; debt -= back;
+    if (!last.count) spends.pop();
+  }
+  if (jar.spentOn[today] && !spends.length) delete jar.spentOn[today];
+  if (debt > 0) jar.adjustOn[today] = (jar.adjustOn[today] || 0) + debt;
+}
+
 function view(jar, today) {
   const days = [];
   for (let day = jar.start; day <= today; day = addDays(day, 1)) {
@@ -128,28 +147,32 @@ export const handler = async (event) => {
         ...jar, days: { ...jar.days }, notes: { ...jar.notes }, removedOn: { ...jar.removedOn }, adjustOn: { ...jar.adjustOn }, spentOn: { ...jar.spentOn },
         rev: jar.rev + 1, updatedAt: new Date().toISOString(), updatedBy: claims.username,
       };
+      next.spentOn[today] = next.spentOn[today] && next.spentOn[today].map((x) => ({ ...x }));
+      if (!next.spentOn[today]) delete next.spentOn[today];
+      heal(next, today); // old debt first, so this change starts from a true count
       if (body.action === 'spend') {
         const have = inJar(jar, today), note = typeof body.note === 'string' ? body.note.trim().slice(0, NOTE_MAX) : '';
         if (!Number.isInteger(body.count) || body.count < 1) return json(400, { error: 'count must be a whole number, at least 1' });
         if (body.count > have) return json(400, { error: `only ${have} in the jar` });
         if (!note) return json(400, { error: 'say what the stars were spent on' });
-        next.spentOn[today] = [...(jar.spentOn?.[today] || []), { count: body.count, note }];
+        next.spentOn[today] = [...(next.spentOn[today] || []), { count: body.count, note }];
       } else if (body.action === 'edit') {
         if (!Number.isInteger(body.count) || body.count < 0 || body.count > COUNT_MAX) return json(400, { error: `count must be a whole number from 0 to ${COUNT_MAX}` });
         // Relative to the unfloored total, so the jar lands exactly on the count asked for.
-        const delta = body.count - raw(jar, today);
+        const delta = body.count - raw(next, today);
         if (!delta) return json(200, view(jar, today));
-        const kept = (jar.adjustOn?.[today] || 0) + delta;
+        const kept = (next.adjustOn[today] || 0) + delta;
         if (kept) next.adjustOn[today] = kept; else delete next.adjustOn[today];
       } else if (body.action === 'remove') {
         if (inJar(jar, today) <= 0) return json(400, { error: 'the jar is empty' });
-        next.removedOn[today] = (jar.removedOn[today] || 0) + 1;
+        next.removedOn[today] = (next.removedOn[today] || 0) + 1;
       } else {
         // A note belongs to a held-back day only; giving the star or clearing the mark drops it.
         if (body.action === 'auto') delete next.days[today];
         else next.days[today] = body.action;
         const note = body.action === 'none' ? (body.note || '').trim().slice(0, NOTE_MAX) : '';
         if (note) next.notes[today] = note; else delete next.notes[today];
+        heal(next, today); // taking back today's star can't leave the jar owing one
       }
       try {
         await db.send(new PutCommand({

@@ -192,3 +192,30 @@ test('spend needs a note and enough stars', async () => {
   assert.equal((await call('POST', '/jars/bastion', { action: 'spend', count: 0, note: 'x', rev })).status, 400);
   assert.equal((await call('POST', '/jars/bastion', { action: 'spend', count: 2, note: 'Movie pick', rev })).body.count, 0);
 });
+
+test('taking back a star that was removed leaves no hidden debt', async () => {
+  // give today's star, take it out, undo today: the jar is empty, and the next star counts
+  await act('bastion', 'star');
+  await act('bastion', 'remove');
+  await act('bastion', 'auto');
+  assert.equal((await jar('bastion')).count, 0);
+  assert.equal((await act('bastion', 'star')).body.count, 1);
+  // the same through "no star today"
+  await act('tempi', 'star');
+  await act('tempi', 'remove');
+  await act('tempi', 'none');
+  later(1);
+  assert.equal((await jar('tempi')).count, 0);
+  later(2);
+  assert.equal((await jar('tempi')).count, 1);
+});
+
+test('a jar already in debt is healed by its next change', async () => {
+  await jar('bastion');
+  // the state the first release could leave: a removal with no star left to take
+  table.put({ ...table.get('TOOL', 'JAR#bastion'), removedOn: { '2026-12-02': 1 } });
+  assert.equal((await jar('bastion')).count, 0);
+  const r = await act('bastion', 'star');
+  assert.equal(r.body.count, 1);
+  assert.equal(r.body.days.at(-1).removed, undefined); // the removal that took nothing is gone
+});
