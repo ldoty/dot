@@ -1,10 +1,13 @@
 // Life-and-death problems from OGS puzzle collections -> private/tsumego.json (upload.mjs puts them up).
 //   node tools/go/scripts/fetch-tsumego.mjs [collection ids…]
-// The defaults are around his level (about 10k), three of them on 9x9: easy enough to drill until they're
-// seen at a glance, which is the point. One request a collection (it returns every puzzle and its tree).
+// The defaults run from well below his level to well above it (25k to about 1d), so the warm-up level has
+// room to climb: easy ones drilled until they're seen at a glance, harder ones to read out. One request a
+// collection (it returns every puzzle and its tree).
 import { R, ogs, writeJson, PRIVATE } from './lib.mjs';
 
-const DEFAULTS = [975, 985, 7769, 279]; // Ecole de Go de Rennes 15k and 10k, Amigo’s igo 9x9, Cho Chikun Elementary
+// Ecole de Go de Rennes 15k and 10k, Amigo’s igo 9x9, Cho Chikun Elementary and Intermediate, Maeda Beginners
+// and Intermediate, Life and death intermediate/advanced
+const DEFAULTS = [975, 985, 7769, 279, 1362, 3116, 3115, 3854];
 const ids = process.argv.slice(2).map(Number).filter(Boolean);
 const MAX_TREE = 30_000; // bytes; a few huge trees aren't worth the space
 

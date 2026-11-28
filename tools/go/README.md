@@ -23,7 +23,8 @@ the board.
 
 One focus at a time, in the order his mistakes cost him in real games (from the error database), each with
 one rule to play by. A session a day, about 20 minutes: a life-and-death warm-up at his level (the level
-moves up when warm-ups are 90% right over three days, down under 70%), up to 12 focus drills (his own
+moves up when first tries at new problems are 90% right over three days, down under 70%, to the next rank
+the bank has problems at; retries of a miss don't count), up to 12 focus drills (his own
 positions first), 3 counting positions, and up to 10 other drills that are due. What's done today comes off.
 After a week, 40 focus drills and 85% right, the page suggests moving on; he decides (skipping early asks
 first). The real test is the chart of his real games week by week (`WEEK` rows): points lost a game, for the

@@ -27,13 +27,18 @@ test('the focus order is what costs him most in real games; kinds he never makes
   assert.deepEqual(focusOrder(null), []);
 });
 
-test('life and death moves up when the warm-ups are easy, down when they’re hard, not on too few', () => {
-  const days = (n, miss) => [{ kinds: { tsumego: { n, miss } } }];
-  assert.equal(nextLevel(10, days(20, 1)), 11);
-  assert.equal(nextLevel(10, days(20, 8)), 9);
-  assert.equal(nextLevel(10, days(20, 4)), 10);
-  assert.equal(nextLevel(10, days(10, 0)), 10, 'too few to tell');
-  assert.equal(nextLevel(40, days(20, 0), { max: 40 }), 40);
+test('life and death moves up when first tries go well, down when they don’t, to the next rank that has problems', () => {
+  const days = (n, miss) => [{ kinds: { tsumego: { n: n * 2, miss: n, first: { n, miss } } } }];
+  const ranks = [5, 5, 10, 15, 20];
+  assert.equal(nextLevel(7, days(20, 1), ranks), 10, 'up past the ranks with nothing in them');
+  assert.equal(nextLevel(15, days(20, 8), ranks), 10);
+  assert.equal(nextLevel(15, days(20, 4), ranks), 15);
+  assert.equal(nextLevel(15, days(10, 0), ranks), 15, 'too few to tell');
+  assert.equal(nextLevel(20, days(20, 0), ranks), 20, 'nothing harder');
+  assert.equal(nextLevel(5, days(20, 10), ranks), 5, 'nothing easier');
+  // Misses on retries (n and miss outside first) don't count: 20 first tries, all right
+  assert.equal(nextLevel(7, [{ kinds: { tsumego: { n: 30, miss: 10, first: { n: 20, miss: 0 } } } }], ranks), 10);
+  assert.equal(nextLevel(7, [{ kinds: { tsumego: { n: 20, miss: 0 } } }], ranks), 7, 'days from before first tries were kept');
 });
 
 test('ready to move on after a week, enough focus drills, and 85% right', () => {
@@ -75,11 +80,24 @@ test('what’s done today comes off the session', async () => {
 
 test('warm-ups that went well raise the level, once a day', async () => {
   table.put(PROFILE);
-  for (const rank of [5, 6, 7, 8, 12]) table.put(drill('tsumego', { rank }));
+  for (const rank of [5, 6, 7, 12]) table.put(drill('tsumego', { rank }));
   await call('POST', '/plan', { action: 'start' });
-  table.put({ pk: 'STAT', sk: '2026-11-23', n: 20, miss: 0, ms: 1, kinds: { tsumego: { n: 20, miss: 0 } }, themes: {}, rev: 1 });
-  assert.equal((await call('GET', '/today')).body.plan.level, 8);
-  assert.equal((await call('GET', '/today')).body.plan.level, 8, 'not again the same day');
+  table.put({ pk: 'STAT', sk: '2026-11-23', n: 20, miss: 0, ms: 1, kinds: { tsumego: { n: 20, miss: 0, first: { n: 20, miss: 0 } } }, themes: {}, rev: 1 });
+  assert.equal((await call('GET', '/today')).body.plan.level, 12);
+  assert.equal((await call('GET', '/today')).body.plan.level, 12, 'not again the same day');
+});
+
+test('a day’s stats keep first tries at new drills apart from retries', async () => {
+  const d = drill('tsumego', { rank: 5 });
+  table.put(d);
+  const review = (grade) => call('POST', `/drills/tsumego/${d.sk}/review`, { grade, ms: 1000 });
+  assert.equal((await review('again')).status, 200);
+  assert.equal((await review('good')).status, 200);
+  assert.equal((await review('again')).status, 200);
+  const stat = table.get('STAT', '2026-11-24');
+  assert.deepEqual(stat.kinds.tsumego.first, { n: 1, miss: 1 });
+  assert.equal(stat.kinds.tsumego.n, 3);
+  assert.equal(stat.kinds.tsumego.miss, 2);
 });
 
 test('moving on: the next focus, the last one kept in the history; rev-checked', async () => {

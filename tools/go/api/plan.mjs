@@ -46,16 +46,19 @@ export function progress(plan, stats, now) {
 }
 
 /**
- * Life and death gets harder as it gets easy: over the last three days' warm-ups, 9 in 10 right moves the
- * level up, fewer than 7 in 10 down. -> the new level
+ * Life and death gets harder as it gets easy: over the last three days, first tries at new problems (a miss
+ * that comes back ten minutes later isn't a new miss, and shouldn't pull the level down twice), 9 in 10
+ * right moves the level up, fewer than 7 in 10 down. Up or down to the next rank there are problems at, so
+ * the level never sits a day on a rank with nothing in it. -> the new level
  */
-export function nextLevel(level, recent, { min = 0, max = 40 } = {}) {
+export function nextLevel(level, recent, ranks = []) {
   let n = 0, miss = 0;
-  for (const s of recent) { const t = s.kinds?.tsumego; if (t) { n += t.n; miss += t.miss; } }
+  for (const s of recent) { const t = s.kinds?.tsumego?.first; if (t) { n += t.n; miss += t.miss; } }
   if (n < 15) return level;
   const right = (n - miss) / n;
-  if (right >= 0.9) return Math.min(max, level + 1);
-  if (right < 0.7) return Math.max(min, level - 1);
+  const have = [...new Set(ranks)].sort((a, b) => a - b);
+  if (right >= 0.9) return have.find((r) => r > level) ?? level;
+  if (right < 0.7) return have.findLast((r) => r < level) ?? level;
   return level;
 }
 

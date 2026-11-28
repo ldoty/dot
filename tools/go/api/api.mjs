@@ -89,15 +89,17 @@ export function createApi(deps) {
     return json(200, { due: due.map(out), new: fresh.map(out), newLeft });
   }
 
-  async function record(kind, theme, grade, ms, err) {
+  async function record(kind, theme, grade, ms, err, first) {
     const day = today(), miss = grade === 'again' ? 1 : 0;
     for (let i = 0; i < 5; i++) {
       const row = await get('STAT', day);
       const k = row?.kinds?.[kind] ?? { n: 0, miss: 0, err: 0 };
+      // First tries at drills never seen before, kept apart: retries of a miss would count it twice
+      const f = k.first ?? { n: 0, miss: 0 };
       const th = row?.themes?.[theme] ?? { n: 0, miss: 0 };
       const item = {
         pk: 'STAT', sk: day, n: (row?.n ?? 0) + 1, miss: (row?.miss ?? 0) + miss, ms: (row?.ms ?? 0) + ms,
-        kinds: { ...row?.kinds, [kind]: { n: k.n + 1, miss: k.miss + miss, err: Math.round((k.err + (err ?? 0)) * 10) / 10 } },
+        kinds: { ...row?.kinds, [kind]: { n: k.n + 1, miss: k.miss + miss, err: Math.round((k.err + (err ?? 0)) * 10) / 10, first: first ? { n: f.n + 1, miss: f.miss + miss } : f } },
         themes: theme ? { ...row?.themes, [theme]: { n: th.n + 1, miss: th.miss + miss } } : (row?.themes ?? {}),
         rev: (row?.rev ?? 0) + 1,
       };
@@ -115,8 +117,7 @@ export function createApi(deps) {
     // The last three days before today: how the warm-ups went
     const recent = stats.filter((s) => s.sk < day && s.sk >= dayIn(new Date(now.getTime() - 3 * 86_400_000), deps.timeZone));
     const tsumego = await all('DRILL#tsumego');
-    const ranks = tsumego.map((d) => d.rank ?? 0);
-    const level = nextLevel(plan.level, recent, { min: Math.min(...ranks, 0), max: Math.max(...ranks, 40) });
+    const level = nextLevel(plan.level, recent, tsumego.map((d) => d.rank ?? 0));
     let cur = plan;
     if (level !== plan.level && plan.levelDay !== day) {
       const item = { ...plan, level, levelDay: day, rev: plan.rev + 1 };
@@ -233,7 +234,7 @@ export function createApi(deps) {
           if (!row) return json(404, { error: 'no such drill' });
           const schedule = review(row.sched, grade, deps.now());
           if (await putAt({ ...row, sched: schedule, rev: (row.rev ?? 0) + 1 }, row.rev)) {
-            await record(p.kind, row.theme, grade, ms, err);
+            await record(p.kind, row.theme, grade, ms, err, isNew(row.sched));
             return json(200, { schedule });
           }
         }
