@@ -1,0 +1,3 @@
+// Shared build settings. Your Apple team id goes in Local.xcconfig (gitignored), so it stays out of git:
+//   DEVELOPMENT_TEAM = ABCDE12345
+#include? "Local.xcconfig"

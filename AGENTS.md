@@ -43,6 +43,7 @@ with OpenTofu. The users are Luke and Amber (and invitees). The operator is Luke
 | `tools/otto` | otto.dot-y.co | `lukes_otto` | **Otto**: Luke's agent, Claude Code in its own container on the home server (CT 103), signed in to his claude.ai account: manages his Gmail inbox through the Gmail connector (read, label, archive; never sends or deletes there) and emails him from otto@dot-y.co. Work comes from the page, Dot or Claude Code (both need his own OK first), his email to otto@, and schedules (“the daily brief at 6”). The agent holds no AWS credentials, only a key for its own API. Notes in `tools/otto/AGENTS.md` |
 | `platform/mcp` | (API only) | `family_mcp` | The family's tools in Claude Code: one remote MCP server that finds tools the way Dot does and borrows the person's token on each (signer `mcp`). Notes in `platform/mcp/README.md` |
 | `platform/family` | dot-y.co/family | `family_admin` | The family's groups and display names, shared by every tool (table `family-people`); tools read them with `platform/api/people.mjs` |
+| `apps/ios` | (iPhone app) | (any member) | **Dot-y for iPhone**: one web view around dot-y.co (sign-in, handoff and every tool as on the web), Safari for other sites, share sheet for downloads; Swift, built with `xcodegen`, installed by TestFlight. Notes in `apps/ios/README.md` |
 
 AWS account `921782276410`, region `us-east-1`, CLI profile **`ldoty`**. State bucket
 `family-tfstate-921782276410`, one key per root (`platform/<x>/…`, `tools/<x>/…`).

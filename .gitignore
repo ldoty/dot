@@ -14,3 +14,7 @@ tools/biomap/collection/
 
 # Chamber firmware: WiFi password and device key; arduino_secrets.example.h is the committed template
 tools/chamber/firmware/**/arduino_secrets.h
+
+# iPhone app: the Xcode project is generated from apps/ios/project.yml; the team id is per Mac
+apps/ios/Doty.xcodeproj/
+apps/ios/Config/Local.xcconfig
