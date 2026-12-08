@@ -49,7 +49,6 @@ test('the grades table: each class with its grades by term, attendance, missing 
     absences: 3, tardies: 1, missing: { none: 1, followUp: 0, addressed: 0 }, notes: 1,
   });
   assert.deepEqual([s.courses[1].missing, s.courses[1].notes], [{ none: 0, followUp: 0, addressed: 0 }, 0]);
-  assert.deepEqual(s.missing, [{ classId: '11', course: 'Math 7', term: 'Q2', id: '3', name: 'Worksheet', due: '2026-11-20', bucket: 'none' }]);
 });
 
 test('a class: its assignments by term and its notes, by name', async () => {
@@ -95,7 +94,9 @@ test('notes are checked: a real class, a sensible assignment, some text, not too
 });
 
 test('missing work moves from no note, to follow up (a note on it), to addressed (ticked), and back', async () => {
-  const bucketNow = async () => (await call('GET', '/grades')).body.students[0].missing[0].bucket;
+  const counts = async () => (await call('GET', '/grades')).body.students[0].courses[0].missing;
+  // Math has one missing assignment, the worksheet: the bucket it's counted in
+  const bucketNow = async () => Object.entries(await counts()).find(([, n]) => n)[0];
   assert.equal(await bucketNow(), 'none');
   await call('POST', '/students/101/notes', { classId: '11', text: 'A note on the class isn’t one on the worksheet' });
   assert.equal(await bucketNow(), 'none');
@@ -107,7 +108,7 @@ test('missing work moves from no note, to follow up (a note on it), to addressed
   assert.equal(mark.status, 200);
   assert.equal(mark.body.by, 'Amber');
   assert.equal(await bucketNow(), 'addressed');
-  assert.deepEqual((await call('GET', '/grades')).body.students[0].courses[0].missing, { none: 0, followUp: 0, addressed: 1 });
+  assert.deepEqual(await counts(), { none: 0, followUp: 0, addressed: 1 });
   assert.deepEqual(Object.keys((await call('GET', '/students/101/classes/11')).body.addressed), ['3']);
   assert.deepEqual((await call('GET', '/students/101/classes/12')).body.addressed, {});
 

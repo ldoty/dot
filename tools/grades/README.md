@@ -10,8 +10,8 @@ from a check that also texts Luke and Amanda the grades that are new.
   that term's assignments: due date, category, score, Missing / Late / Exempt…, newest first, with
   tabs for its other terms. Notes go on the class or on any assignment; everyone in the group sees
   them all, and only the person who wrote a note can change or delete it.
-- **Missing work, for quick review**: every missing assignment is in one of three buckets, shown at
-  the top of the page, as badges on each class, and as the colour of its row: **no note** (red:
+- **Missing work, for quick review**: every missing assignment is in one of three buckets, shown as
+  badges on its class in the table and as the colour of its row in the class: **no note** (red:
   nobody has looked at it), **follow up** (yellow: it has a note), **addressed** (blue: someone ticked
   “Addressed” under its notes; handled, which isn't the same as good, so not green). Anyone in the
   group can tick or untick it. `bucket()` in `api/api.mjs` decides; the page mirrors it.

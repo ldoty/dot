@@ -1,7 +1,7 @@
 // Grades API, for grades.dot-y.co. Routes (all require a family_grades access token):
-//   GET    /grades                                  -> { lastCheck, students: [{ id, name, terms, at, courses, missing }] }
+//   GET    /grades                                  -> { lastCheck, students: [{ id, name, terms, at, courses }] }
 //          each course as the daily check kept it, plus counts for the class: notes, and missing work
-//          by bucket { none, followUp, addressed }; missing: the student's missing work, for review
+//          by bucket { none, followUp, addressed }
 //   GET    /students/{student}/classes/{class}      -> { student, class, terms, assignments: { <term>: [...] }, notes, addressed }
 //   POST   /students/{student}/notes                { classId, assignmentId?, text } -> note
 //   PUT    /students/{student}/notes/{note}         { text } -> note        (its author only)
@@ -71,21 +71,15 @@ const noteOut = (n, names, me) => ({
   by: names.get(n.by) ?? 'Someone in the family', mine: n.by === me, at: n.at, editedAt: n.editedAt ?? null,
 });
 
-/**
- * A class's missing assignments over all its terms, each once (a semester's list repeats its
- * quarters'), with the first term in the portal's order that lists it, for a link to it
- */
-function missingIn(byTerm, terms) {
-  const order = (t) => (terms.indexOf(t) < 0 ? 99 : terms.indexOf(t));
-  const seen = new Map();
-  for (const [term, list] of [...byTerm].sort((x, y) => order(x[0]) - order(y[0]))) {
-    for (const a of list) if (a.flags?.includes('missing') && !seen.has(a.id)) seen.set(a.id, { a, term });
-  }
-  return [...seen.values()];
-}
+/** A class's missing assignments over all its terms, each once (a semester's list repeats its quarters') */
+const missingIn = (lists) => [...new Map(lists.flat().filter((a) => a.flags?.includes('missing')).map((a) => [a.id, a])).values()];
 
-/** Time-ordered and unguessable: base36 milliseconds, then random */
-const newNoteId = () => Date.now().toString(36).padStart(9, '0') + randomBytes(6).toString('hex');
+/** Time-ordered and unguessable: base36 milliseconds (never repeating here, so two notes in one ms keep their order), then random */
+let lastMs = 0;
+function newNoteId() {
+  lastMs = Math.max(Date.now(), lastMs + 1);
+  return lastMs.toString(36).padStart(9, '0') + randomBytes(6).toString('hex');
+}
 
 function cleanText(t) {
   return typeof t === 'string' ? t.replace(/\r\n/g, '\n').trim().slice(0, NOTE_MAX) : '';
@@ -122,29 +116,23 @@ export const handler = async (event) => {
       const students = [];
       for (const s of latest.sort((a, b) => a.name.localeCompare(b.name))) {
         const [assign, notes, addr] = await Promise.all([query(`ASSIGN#${s.sk}`), query(`NOTE#${s.sk}`), query(`ADDR#${s.sk}`)]);
-        const byClass = new Map(); // ccid -> [[term, assignments]]
+        const byClass = new Map(); // ccid -> [assignments of each term]
         for (const r of assign) {
           const ccid = r.sk.split('#')[0];
-          byClass.set(ccid, [...(byClass.get(ccid) ?? []), [r.term, r.assignments ?? []]]);
+          byClass.set(ccid, [...(byClass.get(ccid) ?? []), r.assignments ?? []]);
         }
         const noted = new Set(notes.filter((n) => n.assignmentId).map((n) => n.assignmentId));
         const done = new Set(addr.map((r) => r.sk));
-        const missing = [];
         const courses = (s.courses ?? []).map((c) => {
           const counts = { none: 0, followUp: 0, addressed: 0 };
-          for (const { a, term } of missingIn(byClass.get(c.id) ?? [], s.terms ?? [])) {
-            const b = bucket(a, noted.has(a.id), done.has(a.id));
-            counts[b]++;
-            missing.push({ classId: c.id, course: c.course, term, id: a.id, name: a.name, due: a.due, bucket: b });
-          }
+          for (const a of missingIn(byClass.get(c.id) ?? [])) counts[bucket(a, noted.has(a.id), done.has(a.id))]++;
           return {
             id: c.id, period: c.period, course: c.course, teacher: c.teacher, room: c.room,
             grades: c.grades ?? {}, absences: c.absences ?? null, tardies: c.tardies ?? null,
             missing: counts, notes: notes.filter((n) => n.classId === c.id).length,
           };
         });
-        missing.sort((a, b) => (a.due ?? '').localeCompare(b.due ?? '') || a.course.localeCompare(b.course));
-        students.push({ id: s.sk, name: s.name, terms: s.terms ?? [], at: s.at, courses, missing });
+        students.push({ id: s.sk, name: s.name, terms: s.terms ?? [], at: s.at, courses });
       }
       return json(200, { lastCheck: status ? { at: status.at, ok: status.ok, error: status.error ?? null } : null, students });
     }

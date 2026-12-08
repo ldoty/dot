@@ -46,19 +46,6 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 15px }
 .badge.b-none { background: color-mix(in srgb, var(--ember) 18%, var(--surface)); color: color-mix(in srgb, var(--ember) 70%, var(--ink)) }
 .badge.b-followUp { background: color-mix(in srgb, var(--sun) 30%, var(--surface)); color: color-mix(in srgb, var(--wood) 85%, var(--ink)) }
 .badge.b-addressed { background: color-mix(in srgb, var(--pool) 16%, var(--surface)); color: var(--pool) }
-.review { display: grid; gap: 12px }
-.buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
-@media (max-width: 720px) { .buckets { grid-template-columns: 1fr } }
-.bucket { border-radius: var(--r-md); padding: 12px 14px; border: 1px solid var(--line); background: var(--surface); border-top-width: 5px; display: grid; gap: 6px; align-content: start }
-.bucket.b-none { border-top-color: var(--ember) }
-.bucket.b-followUp { border-top-color: var(--sun) }
-.bucket.b-addressed { border-top-color: var(--pool) }
-.bucket h3 { font-size: 15px; display: flex; justify-content: space-between }
-.bucket ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
-.bucket li a { font-weight: 600; text-decoration: none; color: var(--ink) }
-.bucket li a:hover { text-decoration: underline }
-.bucket li span { display: block; color: var(--muted); font-size: 13px }
-.bucket .none-here { color: var(--muted); font-size: 14px }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer }
 .check input { width: 18px; height: 18px; accent-color: var(--pool); margin: 0 }
 .check small { font-weight: 400; color: var(--muted) }
@@ -121,9 +108,9 @@ form.noteform .btn { padding: 6px 16px; font-size: 14px }
   var cfg, data, detail = null, adding = null, editing = null;
   var main = document.getElementById("main");
   var BUCKETS = [
-    { key: "none", title: "Missing, no note", badge: "no note" },
-    { key: "followUp", title: "Missing, follow up", badge: "follow up" },
-    { key: "addressed", title: "Missing, addressed", badge: "addressed" },
+    { key: "none", badge: "no note" },
+    { key: "followUp", badge: "follow up" },
+    { key: "addressed", badge: "addressed" },
   ];
   var stale = false; // a note or mark changed: the table's counts reload on the way back to it
   var FLAG_NAMES = { missing: "Missing", late: "Late", exempt: "Exempt", absent: "Absent", incomplete: "Incomplete", collected: "Collected" };
@@ -210,22 +197,11 @@ form.noteform .btn { padding: 6px 16px; font-size: 14px }
         }).join("") +
         '<td class="n">' + (c.absences == null ? "" : c.absences) + '</td><td class="n">' + (c.tardies == null ? "" : c.tardies) + "</td></tr>";
     }).join("");
-    main.innerHTML = studentTabs(s) + review(s) + '<div class="scroll"><table class="grid"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" +
+    main.innerHTML = studentTabs(s) + '<div class="scroll"><table class="grid"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" +
       '<p class="status" id="status"></p>';
   }
 
-  // ---- Missing work at a glance: what nobody has looked at, what needs following up, what's handled
-  function review(s) {
-    var missing = s.missing || [];
-    if (!missing.length) return '<section class="review"><p class="status">Nothing missing.</p></section>';
-    return '<section class="review"><h2>Missing work</h2><div class="buckets">' + BUCKETS.map(function (b) {
-      var items = missing.filter(function (m) { return m.bucket === b.key; });
-      return '<div class="bucket b-' + b.key + '"><h3><span>' + b.title + "</span><span>" + items.length + "</span></h3>" +
-        (items.length ? "<ul>" + items.map(function (m) {
-          return '<li><a href="' + link(s.id, m.classId, m.term) + '">' + esc(m.name) + "</a><span>" + esc(m.course) + (m.due ? " · due " + esc(shortDate(m.due)) : "") + "</span></li>";
-        }).join("") + "</ul>" : '<p class="none-here">None</p>') + "</div>";
-    }).join("") + "</div></section>";
-  }
+  // ---- Missing work: each missing assignment is in a bucket, shown as badges on its class and its row's colour
 
   /** A missing assignment's bucket, as the API decides it (api.mjs bucket()); null when it isn't missing */
   function bucketOf(a, notes) {

@@ -109,15 +109,14 @@ test('notes: on the class and on an assignment, shown by name; yours to edit and
   p.close();
 });
 
-test('missing work at a glance: red with no note, yellow to follow up, blue once addressed', async () => {
+test('missing work by bucket: red with no note, yellow to follow up, blue once addressed', async () => {
   const p = await open();
-  const bucketItems = () => p.all('.bucket').map((b) => [b.className.replace('bucket ', ''), b.querySelector('h3').textContent, b.querySelectorAll('li').length]);
-  assert.deepEqual(bucketItems(), [['b-none', 'Missing, no note1', 1], ['b-followUp', 'Missing, follow up0', 0], ['b-addressed', 'Missing, addressed0', 0]]);
-  assert.equal(p.text('.bucket.b-none li'), 'WorksheetMath 7 · due 11/20');
-  assert.equal(p.el('.bucket.b-none li a').getAttribute('href'), '#/101/11/Q2');
+  const badges = () => p.all('.grid tbody tr:first-child td.course .badge').map((b) => [b.className.replace('badge ', ''), b.textContent]);
+  assert.deepEqual(badges(), [['b-none', '1 missing, no note']]);
+  assert.equal(p.all('.review, .bucket').length, 0, 'the class rows say it all; no separate panel');
 
   // A note on it: follow up, and the box to tick it off appears
-  await p.click('.bucket.b-none li a');
+  await p.go('#/101/11/Q2');
   const row = () => p.el('[data-assignment="3"]');
   assert.ok(row().classList.contains('b-none'));
   assert.equal(p.all('[data-assignment="3"] input[data-addr]').length, 0, 'nothing to tick until there’s a note');
@@ -130,14 +129,13 @@ test('missing work at a glance: red with no note, yellow to follow up, blue once
   const box = p.el('[data-assignment="3"] input[data-addr]');
   box.checked = true;
   box.dispatchEvent(new p.w.Event('change', { bubbles: true }));
-  await p.go('#/101/11/Q2'); await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 80));
   assert.ok(row().classList.contains('b-addressed'));
   assert.match(p.text('[data-assignment="3"] .check'), /^Addressed Luke · /);
 
-  // Back home, the buckets and the class's badges have caught up
+  // Back home, the class's badges have caught up
   await p.go('#/101');
-  assert.deepEqual(bucketItems().map((b) => b[2]), [0, 0, 1]);
-  assert.match(p.text('.grid tbody tr:first-child td.course'), /1 missing, addressed/);
+  assert.deepEqual(badges(), [['b-addressed', '1 missing, addressed'], ['noted', '1 note']]);
 
   // Unticked: back to follow up
   await p.go('#/101/11/Q2');
