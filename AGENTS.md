@@ -30,6 +30,7 @@ with OpenTofu. The users are Luke and Amber (and invitees). The operator is Luke
 | `tools/boards` | boards.dot-y.co | `lukes_boards` | Field guide + flashcards for two nonprofit boards; the guide lives in gitignored `private/` |
 | `tools/cheer-research` | cheer-research.dot-y.co | `lukes_research` | Market research for a youth activities SaaS (cheer and dance first): guide, players, money flows + calculator, flashcards; the guide lives in gitignored `private/` |
 | `tools/house-rules` | house-rules.dot-y.co | `family_house_rules` | Bastion’s and Tempi’s star jars: a star each day unless an admin holds it back (with a note), star now, spend (with what for), remove, edit the count; a month calendar of progress. Every member is an admin (Luke, Amber, Amanda) |
+| `tools/grades` | grades.dot-y.co | `family_grades` | The kids' PowerSchool grades laid out like PowerSchool (classes by term, then each class's assignments), with notes on a class or an assignment and missing work sorted for review (no note / follow up / addressed); a daily check (sign-in from SSM `/family/grades/powerschool`) keeps them and texts Luke and Amanda only the new grades. Members: Luke, Amber, Amanda. Notes in `tools/grades/README.md` |
 | `tools/house-hunt` | house-hunt.dot-y.co | `family_house_hunt` | Neighborhoods on a map, ranked listings; listing emails to househunt@dot-y.co are filed by Claude |
 | `tools/chamber` | chamber.dot-y.co | `lukes_chamber` | Mushroom chamber: Arduino firmware + build notes; the board posts telemetry to `POST /ingest` (device key), the page shows it and sets the board’s settings |
 | `tools/house` | house.dot-y.co | `family_house` | Home Assistant by room, per-person grants; a relay at home dials out (WebSocket, device key) and reports only what `relay/ceiling.json` exposes; automations (made through Dot) run on the relay. Notes in `tools/house/AGENTS.md` |
@@ -189,11 +190,12 @@ npm run test:live
 | `/family/delegation/<group>` | `{api_url, client_id}` of a tool that can be read as a person (by Dot, and by Claude Code through `platform/mcp`) |
 | `/family/<tool>/simplefin` | SecureString: a finances tool's SimpleFIN setup token or access URL |
 | `/family/calendar/google-key` | SecureString: the Google service-account key calendars are shared with; read only by `tools/calendars` |
+| `/family/grades/powerschool` | SecureString, set by hand: the PowerSchool parent login `{account, password}`; read only by `tools/grades` |
 | `/family/chamber/device-key` | SecureString, set by hand: the chamber board's key for `POST /ingest` (also in its gitignored `arduino_secrets.h`) |
 | `/family/house/relay-key` | SecureString, set by hand: the house relay's key for its WebSocket `$connect` (also in the relay container's `/etc/house-relay/house-key`) |
 | `/family/people/table-arn`, `/family/people/api-url` | The family's groups and names (`platform/family`): tools read the table; dot-y.co/family calls the API |
 | `/family/sms/optin-url` | The SMS opt-in endpoint, for the public page |
-| `/family/sms/sends-table-arn` | The table behind the daily limit on what Dot-y sends someone unasked (`platform/api/send-limit.mjs`); House's notify, Lists' sweep and Dot's scheduled runner may get and put there (apply `tools/sms` first) |
+| `/family/sms/sends-table-arn` | The table behind the daily limit on what Dot-y sends someone unasked (`platform/api/send-limit.mjs`); House's notify, Lists' sweep, Dot's scheduled runner and the grades check may get and put there (apply `tools/sms` first) |
 | `/family/sms/twilio` | SecureString, set by hand: Twilio API key for sending `{accountSid, apiKeySid, apiKeySecret, messagingServiceSid}` |
 | `/family/sms/twilio-webhook` | SecureString, set by hand: `{accountSid, authToken}`, only for the webhook's signature checks |
 | `/family/assistant/sms-worker` | Dot’s SMS worker Lambda, which only the SMS webhook may invoke |

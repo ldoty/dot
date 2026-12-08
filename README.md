@@ -29,6 +29,7 @@ tools/
   cards/                  cards.dot-y.co: Luke's flashcards (basic and word decks, spelling by ear, spaced repetition)
   chamber/                chamber.dot-y.co: mushroom chamber Arduino firmware, build notes, telemetry
   otto/                   otto.dot-y.co: Otto, Luke's agent on the home server (inbox via Claude Code + Gmail; otto@dot-y.co)
+  grades/                 grades.dot-y.co: the kids' PowerSchool grades with family notes; new grades texted daily
   sms/                    Dot-y texting program: opt-in API behind dot-y.co/sms (+ /privacy, /terms)
 private/                  local only, gitignored (e.g. project_pax)
 ```

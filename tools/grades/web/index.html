@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grades</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="family.css">
+<style>
+/* Layout: PowerSchool's, in the house style. The home view is its grades table (a row per class,
+   a column per term as the portal heads them, then absences and tardies); a class opens its
+   assignments by term, with notes on the class and on any assignment. */
+.wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 22px }
+.wrap > *, #main > * { min-width: 0 } /* the wide grades table scrolls in its box, never the page */
+#main { display: grid; gap: 18px }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap }
+.top a { color: var(--muted); text-decoration: none; font-size: 14px }
+h1 { font-size: clamp(32px, 6vw, 48px) }
+.lede { font-size: 16px; margin-top: 6px }
+.status { color: var(--muted); font-size: 14px; min-height: 1.4em; margin: 0 }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap }
+.tabs a { text-decoration: none; color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--r-pill); padding: 5px 14px; font-weight: 600; font-size: 14px }
+.tabs a.on { background: var(--pool); border-color: var(--pool); color: var(--on-accent) }
+.tabs a small { font-weight: 500; opacity: .8; margin-left: 4px }
+
+/* The grades table */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface) }
+table.grid { border-collapse: collapse; width: 100%; font-size: 15px }
+.grid th { font: 600 12px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); background: var(--raised); padding: 10px 8px; text-align: center; white-space: nowrap }
+.grid td { border-top: 1px solid var(--line); padding: 10px 8px; text-align: center; vertical-align: middle }
+.grid th.course, .grid td.course { text-align: left; min-width: 220px }
+.grid td.exp { color: var(--muted); font-size: 13px; white-space: nowrap }
+.grid td.course a { font-weight: 600; color: var(--ink); text-decoration: none }
+.grid td.course a:hover { text-decoration: underline }
+.grid td.course .who { color: var(--muted); font-size: 13px }
+.grid td.g a { display: inline-block; min-width: 40px; padding: 3px 6px; border-radius: var(--r-sm); color: var(--pool); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums }
+.grid td.g a:hover { background: color-mix(in srgb, var(--pool) 10%, var(--surface)) }
+.grid td.g a.low { color: var(--ember) }
+.grid td.none { color: var(--line) }
+.grid td.n { color: var(--muted); font-variant-numeric: tabular-nums }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: var(--r-pill); padding: 1px 8px; margin: 2px 4px 0 0; background: var(--raised); color: var(--muted) }
+.badge.late { color: var(--wood) } /* red is kept for missing work nobody has looked at */
+.badge.noted { background: var(--raised); color: var(--muted) }
+/* Missing work, by bucket: no note yet (red), a note but not addressed (yellow), addressed (blue:
+   handled, which isn't the same as good, so not green) */
+.badge.b-none { background: color-mix(in srgb, var(--ember) 18%, var(--surface)); color: color-mix(in srgb, var(--ember) 70%, var(--ink)) }
+.badge.b-followUp { background: color-mix(in srgb, var(--sun) 30%, var(--surface)); color: color-mix(in srgb, var(--wood) 85%, var(--ink)) }
+.badge.b-addressed { background: color-mix(in srgb, var(--pool) 16%, var(--surface)); color: var(--pool) }
+.review { display: grid; gap: 12px }
+.buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+@media (max-width: 720px) { .buckets { grid-template-columns: 1fr } }
+.bucket { border-radius: var(--r-md); padding: 12px 14px; border: 1px solid var(--line); background: var(--surface); border-top-width: 5px; display: grid; gap: 6px; align-content: start }
+.bucket.b-none { border-top-color: var(--ember) }
+.bucket.b-followUp { border-top-color: var(--sun) }
+.bucket.b-addressed { border-top-color: var(--pool) }
+.bucket h3 { font-size: 15px; display: flex; justify-content: space-between }
+.bucket ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.bucket li a { font-weight: 600; text-decoration: none; color: var(--ink) }
+.bucket li a:hover { text-decoration: underline }
+.bucket li span { display: block; color: var(--muted); font-size: 13px }
+.bucket .none-here { color: var(--muted); font-size: 14px }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer }
+.check input { width: 18px; height: 18px; accent-color: var(--pool); margin: 0 }
+.check small { font-weight: 400; color: var(--muted) }
+@media (max-width: 720px) { .grid .empty { display: none } .grid th.course, .grid td.course { min-width: 160px } }
+
+/* A class */
+.back { font-size: 14px; text-decoration: none }
+.head { display: grid; gap: 4px }
+.head .who { color: var(--muted) }
+.terms { display: flex; gap: 8px; flex-wrap: wrap }
+.terms a { text-decoration: none; color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--r-sm); padding: 6px 12px; display: grid; justify-items: center; line-height: 1.2; min-width: 64px }
+.terms a b { font: 600 12px var(--display); letter-spacing: .08em; color: var(--muted) }
+.terms a span { font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums }
+.terms a.on { border-color: var(--pool); background: color-mix(in srgb, var(--pool) 8%, var(--surface)) }
+.terms a.on b { color: var(--pool) }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start }
+@media (max-width: 860px) { .cols { grid-template-columns: 1fr } }
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden }
+.asg { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; border-top: 1px solid var(--line); align-items: start }
+.asg:first-child { border-top: 0 }
+.asg.headrow { background: var(--raised); font: 600 12px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 8px 14px }
+.asg .due { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums }
+.asg .name { font-weight: 600 }
+.asg .cat { color: var(--muted); font-size: 13px; margin-right: 6px }
+.asg .score { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.asg .score b { font-size: 16px }
+.asg .score small { display: block; color: var(--muted) }
+.asg .score.low b { color: var(--ember) }
+.asg .more { grid-column: 2 / -1; display: grid; gap: 8px }
+.asg.b-none { background: color-mix(in srgb, var(--ember) 7%, var(--surface)); box-shadow: inset 4px 0 var(--ember) }
+.asg.b-followUp { background: color-mix(in srgb, var(--sun) 11%, var(--surface)); box-shadow: inset 4px 0 var(--sun) }
+.asg.b-addressed { background: color-mix(in srgb, var(--pool) 6%, var(--surface)); box-shadow: inset 4px 0 var(--pool) }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--pool); font-size: 13px; font-weight: 600; cursor: pointer; justify-self: start }
+.notes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none }
+.notes li { background: color-mix(in srgb, var(--sun) 14%, var(--surface)); border-radius: var(--r-sm); padding: 8px 12px; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere }
+.asg .notes li { background: var(--surface); border: 1px solid var(--line) } /* stands out on a tinted row */
+.notes .meta { display: block; color: var(--muted); font-size: 12.5px; white-space: normal; margin-top: 2px }
+.notes .meta button { margin-left: 8px }
+.side { display: grid; gap: 12px }
+.side h3 { margin: 0 }
+form.noteform { display: grid; gap: 8px }
+form.noteform textarea { font: inherit; font-size: 15px; width: 100%; min-height: 72px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); resize: vertical }
+form.noteform .acts { display: flex; gap: 8px }
+form.noteform .btn { padding: 6px 16px; font-size: 14px }
+.empty-list { padding: 16px; color: var(--muted) }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><a href="https://dot-y.co/">← dot-y.co</a><button class="btn ghost" id="signout" hidden>Sign out</button></div>
+  <div>
+    <h1>Grades</h1>
+    <p class="lede" id="checked"></p>
+  </div>
+  <div id="main"><p class="status">Loading…</p></div>
+</div>
+<script src="family-auth.js"></script>
+<script>
+(function () {
+  var cfg, data, detail = null, adding = null, editing = null;
+  var main = document.getElementById("main");
+  var BUCKETS = [
+    { key: "none", title: "Missing, no note", badge: "no note" },
+    { key: "followUp", title: "Missing, follow up", badge: "follow up" },
+    { key: "addressed", title: "Missing, addressed", badge: "addressed" },
+  ];
+  var stale = false; // a note or mark changed: the table's counts reload on the way back to it
+  var FLAG_NAMES = { missing: "Missing", late: "Late", exempt: "Exempt", absent: "Absent", incomplete: "Incomplete", collected: "Collected" };
+  var LOW = 70; // a grade under this shows in ember, here and in a class
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+  function status(msg) { var s = document.getElementById("status"); if (s) s.textContent = msg || ""; }
+  function when(iso) {
+    return new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function shortDate(d) { return d ? Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10)) : ""; }
+  function gradeText(g) { return g ? [g.letter, g.pct].filter(function (x) { return x !== undefined && x !== null; }).join(" ") : ""; }
+  function low(g) { return g && typeof g.pct === "number" && g.pct < LOW; }
+
+  function api(method, path, body) {
+    return FamilyAuth.accessToken().then(function (tok) {
+      if (!tok) { FamilyAuth.login(); return new Promise(function () {}); }
+      return fetch(cfg.apiUrl + path, {
+        method: method,
+        headers: { authorization: "Bearer " + tok, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (b) {
+        if (!res.ok) throw Object.assign(new Error(b.error || "Something went wrong (" + res.status + ")."), { status: res.status });
+        return b;
+      });
+    });
+  }
+
+  // ---- Where we are: #/<student> (its grades table) or #/<student>/<class>[/<term>] (a class)
+  function route() {
+    var parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+    var student = data.students.filter(function (s) { return s.id === parts[0]; })[0] || data.students[0];
+    return { student: student, classId: parts[1] || null, term: parts[2] || null };
+  }
+  function link(student, classId, term) {
+    return "#/" + [student, classId, term].filter(Boolean).map(encodeURIComponent).join("/");
+  }
+
+  function render() {
+    var lc = data.lastCheck;
+    document.getElementById("checked").innerHTML = !lc ? "Checked from PowerSchool every afternoon." :
+      lc.ok ? "From PowerSchool, checked every afternoon. Last checked " + esc(when(lc.at)) + "." :
+      '<span class="note bad" style="display:inline-block">The last check, ' + esc(when(lc.at)) + ", didn’t work: " + esc(lc.error) + " These are the grades from the check before.</span>";
+    if (!data.students.length) { main.innerHTML = '<p class="status">No grades checked yet. They come in with the first daily check.</p>'; return; }
+    var r = route();
+    if (r.classId) return renderClass(r);
+    detail = null;
+    if (stale) {
+      stale = false;
+      main.innerHTML = '<p class="status">Loading…</p>';
+      return api("GET", "/grades").then(function (body) { data = body; render(); }).catch(function (e) { main.innerHTML = '<p class="status">' + esc(e.message) + "</p>"; });
+    }
+    renderTable(r.student);
+  }
+
+  function studentTabs(current) {
+    if (data.students.length < 2) return "";
+    return '<nav class="tabs">' + data.students.map(function (s) {
+      return '<a href="' + link(s.id) + '"' + (s.id === current.id ? ' class="on"' : "") + ">" + esc(s.name) + "</a>";
+    }).join("") + "</nav>";
+  }
+
+  // ---- The grades table, as PowerSchool lays it out
+  function renderTable(s) {
+    var used = {};
+    s.courses.forEach(function (c) { Object.keys(c.grades).forEach(function (t) { used[t] = true; }); });
+    var head = '<tr><th>Exp</th><th class="course">Course</th>' + s.terms.map(function (t) {
+      return '<th class="' + (used[t] ? "" : "empty") + '">' + esc(t) + "</th>";
+    }).join("") + '<th title="Absences">Abs</th><th title="Tardies">Tardy</th></tr>';
+    var rows = s.courses.map(function (c) {
+      var badges = BUCKETS.map(function (b) {
+        var n = c.missing && c.missing[b.key];
+        return n ? '<span class="badge b-' + b.key + '">' + n + " missing, " + b.badge + "</span>" : "";
+      }).join("") + (c.notes ? '<span class="badge noted">' + c.notes + (c.notes === 1 ? " note" : " notes") + "</span>" : "");
+      var who = [c.teacher, c.room ? "Rm " + c.room : ""].filter(Boolean).join(" · ");
+      return "<tr><td class=\"exp\">" + esc(c.period) + '</td><td class="course"><a href="' + link(s.id, c.id) + '">' + esc(c.course) + "</a>" +
+        (who ? '<div class="who">' + esc(who) + "</div>" : "") + (badges ? "<div>" + badges + "</div>" : "") + "</td>" +
+        s.terms.map(function (t) {
+          var g = c.grades[t];
+          var cls = used[t] ? "" : " empty";
+          return g ? '<td class="g' + cls + '"><a href="' + link(s.id, c.id, t) + '"' + (low(g) ? ' class="low"' : "") + ">" + esc(gradeText(g)) + "</a></td>"
+            : '<td class="none' + cls + '">–</td>';
+        }).join("") +
+        '<td class="n">' + (c.absences == null ? "" : c.absences) + '</td><td class="n">' + (c.tardies == null ? "" : c.tardies) + "</td></tr>";
+    }).join("");
+    main.innerHTML = studentTabs(s) + review(s) + '<div class="scroll"><table class="grid"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" +
+      '<p class="status" id="status"></p>';
+  }
+
+  // ---- Missing work at a glance: what nobody has looked at, what needs following up, what's handled
+  function review(s) {
+    var missing = s.missing || [];
+    if (!missing.length) return '<section class="review"><p class="status">Nothing missing.</p></section>';
+    return '<section class="review"><h2>Missing work</h2><div class="buckets">' + BUCKETS.map(function (b) {
+      var items = missing.filter(function (m) { return m.bucket === b.key; });
+      return '<div class="bucket b-' + b.key + '"><h3><span>' + b.title + "</span><span>" + items.length + "</span></h3>" +
+        (items.length ? "<ul>" + items.map(function (m) {
+          return '<li><a href="' + link(s.id, m.classId, m.term) + '">' + esc(m.name) + "</a><span>" + esc(m.course) + (m.due ? " · due " + esc(shortDate(m.due)) : "") + "</span></li>";
+        }).join("") + "</ul>" : '<p class="none-here">None</p>') + "</div>";
+    }).join("") + "</div></section>";
+  }
+
+  /** A missing assignment's bucket, as the API decides it (api.mjs bucket()); null when it isn't missing */
+  function bucketOf(a, notes) {
+    if ((a.flags || []).indexOf("missing") < 0) return null;
+    if (detail.addressed && detail.addressed[a.id]) return "addressed";
+    return notes.length ? "followUp" : "none";
+  }
+
+  // ---- A class: its terms, the chosen term's assignments, and notes
+  function renderClass(r) {
+    if (!detail || detail.student.id !== r.student.id || detail.class.id !== r.classId) {
+      main.innerHTML = '<p class="status">Loading…</p>';
+      api("GET", "/students/" + encodeURIComponent(r.student.id) + "/classes/" + encodeURIComponent(r.classId)).then(function (d) {
+        detail = d; adding = editing = null; render();
+      }).catch(function (e) { main.innerHTML = '<p class="status">' + esc(e.message) + '</p><a class="back" href="' + link(r.student.id) + '">← All classes</a>'; });
+      return;
+    }
+    var d = detail, c = d.class, s = r.student;
+    var graded = d.terms.filter(function (t) { return c.grades[t] || d.assignments[t]; });
+    var term = r.term && graded.indexOf(r.term) >= 0 ? r.term : lastGraded(c, graded);
+    var list = (d.assignments[term] || []).slice().sort(function (a, b) { return (b.due || "").localeCompare(a.due || "") || a.name.localeCompare(b.name); });
+    var byAssignment = {};
+    d.notes.forEach(function (n) { if (n.assignmentId) (byAssignment[n.assignmentId] = byAssignment[n.assignmentId] || []).push(n); });
+    var classNotes = d.notes.filter(function (n) { return !n.assignmentId; });
+    var who = [c.teacher, c.room ? "Rm " + c.room : "", c.period ? "Exp " + c.period : ""].filter(Boolean).join(" · ");
+
+    var terms = graded.length ? '<nav class="terms">' + graded.map(function (t) {
+      var g = c.grades[t];
+      return '<a href="' + link(s.id, c.id, t) + '"' + (t === term ? ' class="on"' : "") + "><b>" + esc(t) + "</b><span>" + (g ? esc(gradeText(g)) : "–") + "</span></a>";
+    }).join("") + "</nav>" : "";
+
+    var rows = list.length ? '<div class="asg headrow"><span>Due</span><span>Assignment</span><span>Score</span></div>' + list.map(function (a) {
+      var notes = byAssignment[a.id] || [];
+      var b = bucketOf(a, notes);
+      var flags = (a.flags || []).map(function (f) {
+        if (f === "missing") return '<span class="badge b-' + b + '">Missing, ' + BUCKETS.filter(function (x) { return x.key === b; })[0].badge + "</span>";
+        return '<span class="badge ' + f + '">' + (FLAG_NAMES[f] || f) + "</span>";
+      }).join("");
+      var open = adding === a.id;
+      var mark = detail.addressed && detail.addressed[a.id];
+      // Once there's a note (or it's already marked), a missing assignment can be ticked off as addressed
+      var check = b && (notes.length || mark) ? '<label class="check"><input type="checkbox" data-addr="' + esc(a.id) + '"' + (mark ? " checked" : "") + "> Addressed" +
+        (mark ? " <small>" + esc(mark.by) + " · " + esc(when(mark.at)) + "</small>" : "") + "</label>" : "";
+      return '<div class="asg' + (b ? " b-" + b : "") + '" data-assignment="' + esc(a.id) + '">' +
+        '<span class="due">' + esc(shortDate(a.due)) + "</span>" +
+        '<div><div class="name">' + esc(a.name) + "</div><div>" + (a.category ? '<span class="cat">' + esc(a.category) + "</span>" : "") + flags + "</div></div>" +
+        scoreCell(a) +
+        '<div class="more">' + noteList(notes) + check +
+        (open ? noteForm("a-" + a.id, "Note on " + a.name) : '<button class="linkbtn" data-add="' + esc(a.id) + '">' + (notes.length ? "Add another note" : "Add a note") + "</button>") +
+        "</div></div>";
+    }).join("") : '<p class="empty-list">' + (term ? "No assignments posted for " + esc(term) + " yet." : "No grades posted for this class yet.") + "</p>";
+
+    main.innerHTML = '<a class="back" href="' + link(s.id) + '">← All classes</a>' +
+      '<div class="head"><h2>' + esc(c.course) + "</h2>" + (who ? '<div class="who">' + esc(who) + "</div>" : "") + "</div>" + terms +
+      '<div class="cols"><div class="list">' + rows + "</div>" +
+      '<aside class="side card"><h3>Notes on ' + esc(c.course) + "</h3>" + noteList(classNotes) +
+      (classNotes.length ? "" : '<p class="status">Anything worth remembering: a talk with the teacher, a plan, a retake.</p>') +
+      noteForm("class", "Add a note about this class") + "</aside></div>" +
+      '<p class="status" id="status"></p>';
+  }
+
+  function lastGraded(c, graded) {
+    var withGrade = graded.filter(function (t) { return c.grades[t]; });
+    return (withGrade.length ? withGrade : graded)[(withGrade.length ? withGrade : graded).length - 1] || null;
+  }
+
+  function scoreCell(a) {
+    var lowCls = typeof a.pct === "number" && a.pct < LOW ? " low" : "";
+    if ((a.flags || []).indexOf("exempt") >= 0) return '<div class="score"><small>exempt</small></div>';
+    if (a.entered) return '<div class="score"><b>' + esc(a.entered) + "</b>" + (a.possible != null ? "<small>of " + esc(a.possible) + "</small>" : "") + "</div>";
+    if (a.score == null) return '<div class="score"><small>' + (a.possible != null ? "– / " + esc(a.possible) : "–") + "</small></div>";
+    return '<div class="score' + lowCls + '"><b>' + esc(a.score) + "</b>" + (a.possible != null ? " / " + esc(a.possible) : "") +
+      (typeof a.pct === "number" ? "<small>" + esc(a.pct) + "%</small>" : "") + "</div>";
+  }
+
+  function noteList(notes) {
+    if (!notes.length) return "";
+    return '<ul class="notes">' + notes.map(function (n) {
+      if (editing === n.id) return "<li>" + noteForm("e-" + n.id, "Edit note", n.text) + "</li>";
+      return "<li>" + esc(n.text) + '<span class="meta">' + esc(n.by) + " · " + esc(when(n.at)) + (n.editedAt ? " · edited" : "") +
+        (n.mine ? '<button class="linkbtn" data-edit="' + esc(n.id) + '">Edit</button><button class="linkbtn" data-del="' + esc(n.id) + '">Delete</button>' : "") +
+        "</span></li>";
+    }).join("") + "</ul>";
+  }
+
+  function noteForm(key, label, text) {
+    var id = "note-" + key;
+    return '<form class="noteform" data-form="' + esc(key) + '"><label class="status" for="' + id + '">' + esc(label) + "</label>" +
+      '<textarea id="' + id + '" maxlength="2000">' + esc(text || "") + "</textarea>" +
+      '<div class="acts"><button class="btn primary">Save</button>' + (key === "class" ? "" : '<button type="button" class="btn ghost" data-cancel>Cancel</button>') + "</div></form>";
+  }
+
+  // ---- Notes: add on the class or an assignment, edit or delete your own
+  function studentPath() { return "/students/" + encodeURIComponent(detail.student.id) + "/notes"; }
+  function busy(on) { [].forEach.call(main.querySelectorAll("button"), function (b) { b.disabled = on; }); }
+
+  main.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.add) { adding = b.dataset.add; editing = null; render(); focusForm("a-" + adding); }
+    else if (b.dataset.edit) { editing = b.dataset.edit; adding = null; render(); focusForm("e-" + editing); }
+    else if (b.hasAttribute("data-cancel")) { adding = editing = null; render(); }
+    else if (b.dataset.del) {
+      if (!window.confirm("Delete this note?")) return;
+      busy(true);
+      api("DELETE", studentPath() + "/" + encodeURIComponent(b.dataset.del)).then(function () {
+        detail.notes = detail.notes.filter(function (n) { return n.id !== b.dataset.del; });
+        countNotes(); render();
+      }).catch(function (err) { busy(false); status(err.message); });
+    }
+  });
+
+  main.addEventListener("change", function (e) {
+    var box = e.target.closest("input[data-addr]");
+    if (!box) return;
+    var id = box.dataset.addr, on = box.checked;
+    var path = "/students/" + encodeURIComponent(detail.student.id) + "/assignments/" + encodeURIComponent(id) + "/addressed";
+    busy(true); box.disabled = true;
+    (on ? api("PUT", path, { classId: detail.class.id }) : api("DELETE", path)).then(function (m) {
+      detail.addressed = detail.addressed || {};
+      if (on) detail.addressed[id] = m; else delete detail.addressed[id];
+      stale = true; render();
+    }).catch(function (err) { busy(false); box.disabled = false; box.checked = !on; status(err.message); });
+  });
+
+  function focusForm(key) { var t = main.querySelector('[data-form="' + key + '"] textarea'); if (t) t.focus(); }
+  function countNotes() { stale = true; }
+
+  main.addEventListener("submit", function (e) {
+    var f = e.target.closest("form.noteform");
+    if (!f) return;
+    e.preventDefault();
+    var key = f.dataset.form, text = f.querySelector("textarea").value.trim();
+    if (!text) return status("Write something first.");
+    busy(true);
+    var req = key.indexOf("e-") === 0
+      ? api("PUT", studentPath() + "/" + encodeURIComponent(key.slice(2)), { text: text }).then(function (n) {
+          detail.notes = detail.notes.map(function (x) { return x.id === n.id ? n : x; });
+        })
+      : api("POST", studentPath(), { classId: detail.class.id, assignmentId: key.indexOf("a-") === 0 ? key.slice(2) : null, text: text }).then(function (n) {
+          detail.notes.push(n);
+        });
+    req.then(function () { adding = editing = null; countNotes(); render(); })
+      .catch(function (err) { busy(false); status(err.message); });
+  });
+
+  window.addEventListener("hashchange", function () { if (data) { adding = editing = null; render(); window.scrollTo(0, 0); } });
+
+  function gate(msg) {
+    main.innerHTML = '<p class="status">' + esc(msg) + '</p><button class="btn primary" id="signin">Sign in</button>';
+    document.getElementById("signin").onclick = function () { FamilyAuth.login(); };
+  }
+
+  fetch("config.json").then(function (r) { return r.json(); }).then(function (c) {
+    cfg = c;
+    return FamilyAuth.init(c);
+  }).then(function (user) {
+    if (!user) return FamilyAuth.autoLogin() || gate("Sign in with your family account.");
+    document.getElementById("signout").hidden = false;
+    document.getElementById("signout").onclick = function () { FamilyAuth.logout(); };
+    return api("GET", "/grades").then(function (body) { data = body; render(); }).catch(function (e) {
+      if (e.status === 403) return gate("Your account doesn’t have access to Grades yet.");
+      throw new Error("Couldn’t load grades (" + e.message + "). Reload to try again.");
+    });
+  }).catch(function (e) { gate(e.message); });
+})();
+</script>
+</body>
+</html>
