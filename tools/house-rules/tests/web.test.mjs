@@ -141,3 +141,25 @@ test('spend stars: how many and on what, listed under the calendar', async () =>
   assert.ok(p.el('[data-spendopen="bastion"]'));
   p.close();
 });
+
+test('stars in the jar never land on each other or poke through the glass', () => {
+  // The page's own drawing code, run alone: starPath, jitter, jarRows and jarSvg
+  const from = HTML.indexOf('  function starPath'), to = HTML.indexOf('  function', HTML.indexOf('function jarSvg') + 10);
+  const jarSvg = new Function(`${HTML.slice(from, to)}; return jarSvg;`)();
+  for (let count = 1; count <= 400; count++) {
+    const stars = [...jarSvg(count, false).matchAll(/<path d="M([^"]+)Z" fill="var\(--sun\)"/g)].map(([, d]) => {
+      const pts = d.split('L').map((p) => p.split(',').map(Number));
+      const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      return { cx, cy, r: Math.hypot(pts[0][0] - cx, pts[0][1] - cy), pts };
+    });
+    for (const s of stars) {
+      for (const [x, y] of s.pts) assert.ok(x > 20 && x < 180 && y > 60 && y < 232, `${count} stars: a point at ${x},${y} is outside the jar`);
+    }
+    for (let i = 0; i < stars.length; i++) {
+      for (let j = i + 1; j < stars.length; j++) {
+        const a = stars[i], b = stars[j];
+        assert.ok(Math.hypot(a.cx - b.cx, a.cy - b.cy) >= 1.7 * a.r, `${count} stars: stars ${i} and ${j} overlap`);
+      }
+    }
+  }
+});

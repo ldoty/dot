@@ -139,20 +139,33 @@ h1 { font-size: clamp(32px, 6vw, 48px) }
     return "M" + pts.join("L") + "Z";
   }
   function jitter(i, k) { var x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
+  // Rows are packed like a honeycomb: every other row is one star shorter and sits in the gaps of the
+  // row below, and each row is centred in the jar, so no star lands on another or pokes through the glass.
+  function jarRows(count, cols, rows) {
+    var out = [], left = count;
+    for (var r = 0; r < rows && left > 0; r++) {
+      var n = Math.min(left, r % 2 ? cols - 1 : cols);
+      out.push(n); left -= n;
+    }
+    return out;
+  }
   function jarSvg(count, animateLast) {
-    var L = 34, R = 166, B = 222, T = 70, size, cols, rows, sizes = [26, 20, 15, 11, 8];
+    var L = 26, R = 174, B = 226, T = 70, size, cols, rows, sizes = [26, 20, 15, 11, 8];
     for (var s = 0; s < sizes.length; s++) {
       size = sizes[s]; cols = Math.floor((R - L) / size); rows = Math.floor((B - T) / (size * 0.88));
-      if (cols * rows >= count) break;
+      if (Math.ceil(rows / 2) * cols + Math.floor(rows / 2) * (cols - 1) >= count) break;
     }
-    var shown = Math.min(count, cols * rows), stars = "";
-    for (var i = 0; i < shown; i++) {
-      var row = Math.floor(i / cols), col = i % cols, offset = row % 2 ? size / 2 : 0;
-      var cx = L + size / 2 + col * size + offset + (jitter(i, 1) - 0.5) * size * 0.25;
-      if (cx > R - size / 2) cx -= size;
-      var cy = B - size / 2 - row * size * 0.88 + (jitter(i, 2) - 0.5) * size * 0.2;
-      stars += '<path' + (animateLast && i === shown - 1 ? ' class="landing"' : "") + ' d="' + starPath(cx, cy, size * 0.52, jitter(i, 3) * 1.2) +
-        '" fill="var(--sun)" stroke="var(--wood)" stroke-width="1" stroke-linejoin="round"/>';
+    var layout = jarRows(count, cols, rows), mid = (L + R) / 2, stars = "", i = 0;
+    var shown = layout.reduce(function (a, n) { return a + n; }, 0);
+    for (var row = 0; row < layout.length; row++) {
+      // A part-filled top row takes the middle of its row's places, so it still sits in the gaps below
+      var places = row % 2 ? cols - 1 : cols, first = Math.floor((places - layout[row]) / 2);
+      for (var col = first; col < first + layout[row]; col++, i++) {
+        var cx = mid + (col - (places - 1) / 2) * size + (jitter(i, 1) - 0.5) * size * 0.12;
+        var cy = B - size / 2 - row * size * 0.88 + (jitter(i, 2) - 0.5) * size * 0.1;
+        stars += '<path' + (animateLast && i === shown - 1 ? ' class="landing"' : "") + ' d="' + starPath(cx, cy, size * 0.5, jitter(i, 3) * 1.2) +
+          '" fill="var(--sun)" stroke="var(--wood)" stroke-width="1" stroke-linejoin="round"/>';
+      }
     }
     return '<svg viewBox="0 0 200 240" role="img" aria-label="' + count + (count === 1 ? " star" : " stars") + ' in the jar">' +
       '<rect x="52" y="14" width="96" height="22" rx="6" fill="var(--wood)"/>' +
